@@ -2,22 +2,61 @@ package usecase
 
 import (
 	"context"
+	"crypto/subtle"
+	"errors"
 
+	"inventory-order-api/common/apperror"
 	"inventory-order-api/internal/entity"
+	"inventory-order-api/internal/security"
 )
 
-// Verify runs on every protected request. The six steps are in docs/SECURITY.md:
-//  1. (header parsing is done by middleware.Authenticate)
-//  2. tokens.Parse: security.ErrTokenExpired -> ErrTokenExpired, anything else -> ErrUnauthorized
-//  3. sessions.Get(claims.UserID): entity.ErrNotFound -> ErrSessionRevoked, other error -> apperror.Unavailable
-//  4. constant-time compare of jti and token with the stored session -> ErrSessionRevoked on mismatch
-//     (crypto/subtle.ConstantTimeCompare([]byte(a), []byte(b)) == 1; compare s.Token.Reveal() with token)
-//  5. users.GetSecurityState: error -> Unavailable (ErrNotFound -> ErrSessionRevoked);
-//     inactive or version != session.SecurityVersion -> ErrSessionRevoked
-//     (optional cleanup: u.sessions.DeleteIfJTI(ctx, claims.UserID, claims.JTI), never another jti: R8)
-//  6. build entity.Principal from the session snapshot
-//
-// It must fail closed: on any error return a zero Principal.
 func (u *usecase) Verify(ctx context.Context, token string) (entity.Principal, error) {
-	return entity.Principal{}, errTODO
+	// A. JWT validation and session retrieval
+	claims, err := u.tokens.Parse(token)
+	if errors.Is(err, security.ErrTokenExpired) {
+		return entity.Principal{}, ErrTokenExpired
+	}
+	if err != nil {
+		return entity.Principal{}, ErrUnauthorized
+	}
+
+	s, err := u.sessions.Get(ctx, claims.UserID)
+	if errors.Is(err, entity.ErrNotFound) {
+		return entity.Principal{}, ErrSessionRevoked
+	}
+	if err != nil {
+		return entity.Principal{}, apperror.Unavailable(err)
+	}
+
+	// B. Session identity and expiration verification
+	jtiOK := subtle.ConstantTimeCompare(
+		[]byte(s.JTI),
+		[]byte(claims.JTI),
+	)
+	tokenOK := subtle.ConstantTimeCompare(
+		[]byte(s.Token.Reveal()),
+		[]byte(token),
+	)
+
+	if jtiOK&tokenOK != 1 || !u.now().Before(s.ExpiresAt) {
+		return entity.Principal{}, ErrSessionRevoked
+	}
+
+	// C. Current security-state verification
+	st, err := u.users.GetSecurityState(ctx, claims.UserID)
+	if err != nil && !errors.Is(err, entity.ErrNotFound) {
+		return entity.Principal{}, apperror.Unavailable(err)
+	}
+
+	if err != nil || !st.IsActive || st.Version != s.SecurityVersion {
+		u.discardSession(ctx, claims.UserID, claims.JTI)
+		return entity.Principal{}, ErrSessionRevoked
+	}
+
+	return entity.Principal{
+		UserID:      s.UserID,
+		SessionID:   s.JTI,
+		Roles:       s.Roles,
+		Permissions: s.Permissions,
+	}, nil
 }

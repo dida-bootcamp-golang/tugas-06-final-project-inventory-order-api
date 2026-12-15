@@ -4,14 +4,11 @@ import (
 	"context"
 	"errors"
 	"strings"
+	"time"
 
 	"inventory-order-api/common/apperror"
 	"inventory-order-api/internal/entity"
 )
-
-// errTODO marks the parts of T1 component 6 implemented by the project owner (Login, Verify).
-// Remove when done. Behaviour: auth_test.go.
-var errTODO = errors.New("TODO(T1-6): not implemented")
 
 func normalizeEmail(s string) string { return strings.ToLower(strings.TrimSpace(s)) }
 
@@ -50,7 +47,88 @@ func (u *usecase) Register(ctx context.Context, in RegisterInput) (entity.User, 
 //     u.sessions.DeleteIfJTI(ctx, a.ID, claims.JTI) (only OUR jti), then Unavailable / ErrLoginRetry
 //  8. return LoginResult{AccessToken: entity.Secret(token), ExpiresAt: claims.ExpiresAt, User: a.User}
 func (u *usecase) Login(ctx context.Context, in LoginInput) (LoginResult, error) {
-	return LoginResult{}, errTODO
+	// A. Authentication
+	a, err := u.users.FindAuthByEmail(ctx, normalizeEmail(in.Email))
+	if errors.Is(err, entity.ErrNotFound) {
+		u.hasher.CompareDummy(in.Password)
+		return LoginResult{}, ErrInvalidCredentials
+	}
+	if err != nil {
+		return LoginResult{}, apperror.Unavailable(err)
+	}
+	if !u.hasher.Compare(a.PasswordHash.Reveal(), in.Password) {
+		return LoginResult{}, ErrInvalidCredentials
+	}
+	if !a.IsActive {
+		return LoginResult{}, ErrAccountDisabled
+	}
+
+	// B. JWT issuance and session persistence
+	token, claims, err := u.tokens.Issue(a.ID)
+	if err != nil {
+		return LoginResult{}, apperror.Internal(err)
+	}
+
+	ttl := claims.ExpiresAt.Sub(u.now())
+	if ttl <= 0 {
+		return LoginResult{}, apperror.Internal(
+			errors.New("issued token is already expired"),
+		)
+	}
+
+	s := entity.Session{
+		UserID:          a.ID,
+		JTI:             claims.JTI,
+		Token:           entity.Secret(token),
+		SecurityVersion: a.SecurityVersion,
+		Roles:           a.Roles,
+		Permissions:     a.Permissions,
+		IssuedAt:        claims.IssuedAt,
+		ExpiresAt:       claims.ExpiresAt,
+	}
+
+	saved, err := u.sessions.SaveIfNotOlder(ctx, s, ttl)
+	if err != nil {
+		return LoginResult{}, apperror.Unavailable(err)
+	}
+	if !saved {
+		return LoginResult{}, ErrLoginRetry
+	}
+
+	// C. Security-state revalidation
+	st, err := u.users.GetSecurityState(ctx, a.ID)
+	if err != nil || !st.IsActive || st.Version != a.SecurityVersion {
+		u.discardSession(ctx, a.ID, claims.JTI)
+
+		if err != nil {
+			return LoginResult{}, apperror.Unavailable(err)
+		}
+
+		return LoginResult{}, ErrLoginRetry
+	}
+
+	return LoginResult{
+		AccessToken: entity.Secret(token),
+		ExpiresAt:   claims.ExpiresAt,
+		User:        a.User,
+	}, nil
+}
+
+// discardSession removes only the matching session (R4/R8).
+// Cleanup continues after request cancellation with a bounded timeout.
+func (u *usecase) discardSession(ctx context.Context, userID int64, jti string) {
+	cleanupCtx, cancel := context.WithTimeout(
+		context.WithoutCancel(ctx),
+		2*time.Second,
+	)
+	defer cancel()
+
+	if _, err := u.sessions.DeleteIfJTI(cleanupCtx, userID, jti); err != nil {
+		u.log.WarnContext(ctx, "session cleanup failed",
+			"user_id", userID,
+			"error", err,
+		)
+	}
 }
 
 // Logout removes the session only if it is still the caller's (R2): an old token cannot delete a newer login.
