@@ -15,8 +15,9 @@ import (
 	"inventory-order-api/internal/entity"
 )
 
-// ErrSessionCorrupt means the stored value cannot be trusted. Callers treat it as "no valid session".
-var ErrSessionCorrupt = errors.New("stored session is corrupt")
+// ErrSessionCorrupt means the stored value cannot be trusted. It wraps entity.ErrNotFound so the
+// usecase (which must not import this package) handles it exactly like "no valid session".
+var ErrSessionCorrupt = fmt.Errorf("stored session is corrupt: %w", entity.ErrNotFound)
 
 // sessionRecord is the storage format, like a GORM model for PostgreSQL. entity.Session has no json tags
 // and refuses JSON marshalling, so the mapping below is the only way a session reaches Redis.
