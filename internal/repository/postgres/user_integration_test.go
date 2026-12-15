@@ -186,3 +186,71 @@ func TestConcurrentRegistrationSameEmail(t *testing.T) {
 		t.Errorf("successes = %d, want exactly 1 user and 1 role assignment", ok)
 	}
 }
+
+func TestUserWithoutRolesHasEmptyNonNilSlices(t *testing.T) {
+	db := testutil.DB(t)
+	r := repo.NewUserRepository(db)
+	ctx := context.Background()
+
+	u, err := r.CreateWithDefaultRole(ctx, "Rina", "rina@example.test", fakeHash)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Exec("DELETE FROM user_roles WHERE user_id = ?", u.ID).Error; err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := r.FindByID(ctx, u.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	auth, err := r.FindAuthByEmail(ctx, u.Email)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, s := range map[string][]string{
+		"FindByID roles": got.Roles, "FindByID permissions": got.Permissions,
+		"FindAuthByEmail roles": auth.Roles, "FindAuthByEmail permissions": auth.Permissions,
+	} {
+		if s == nil || len(s) != 0 {
+			t.Errorf("%s = %#v, want empty non-nil slice", name, s)
+		}
+	}
+}
+
+func TestUserDatabaseErrorIsNotNotFound(t *testing.T) {
+	db := testutil.DB(t)
+	r := repo.NewUserRepository(db)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	checks := map[string]error{}
+	_, checks["FindAuthByEmail"] = r.FindAuthByEmail(ctx, "nobody@example.test")
+	_, checks["FindByID"] = r.FindByID(ctx, 1)
+	_, checks["GetSecurityState"] = r.GetSecurityState(ctx, 1)
+	_, checks["CreateWithDefaultRole"] = r.CreateWithDefaultRole(ctx, "X", "x@example.test", fakeHash)
+	for name, err := range checks {
+		if err == nil || errors.Is(err, entity.ErrNotFound) {
+			t.Errorf("%s with cancelled ctx: err = %v, want a non-NotFound error", name, err)
+		}
+	}
+}
+
+func TestUserCreateJoinsOuterTransaction(t *testing.T) {
+	db := testutil.DB(t)
+	r := repo.NewUserRepository(db)
+	rollback := errors.New("rollback")
+
+	err := repo.NewTxManager(db).WithinTx(context.Background(), func(ctx context.Context) error {
+		if _, err := r.CreateWithDefaultRole(ctx, "Tono", "tono@example.test", fakeHash); err != nil {
+			return err
+		}
+		return rollback
+	})
+	if !errors.Is(err, rollback) {
+		t.Fatalf("err = %v", err)
+	}
+	if n := countRows(t, db, "SELECT count(*) FROM users"); n != 0 {
+		t.Fatalf("users = %d after outer rollback, want 0", n)
+	}
+}

@@ -344,15 +344,21 @@ FindByID(ctx context.Context, userID int64) (entity.User, error) // for /me
   ```
   Jika `RowsAffected != 1` → kembalikan error (konfigurasi role default rusak), supaya transaksi di-rollback dan user tanpa role tidak pernah tersimpan.
 - Email duplikat: `mapError` sudah memetakan `23505` → `entity.ErrDuplicate`.
-- Roles dan permissions (dipakai `FindAuthByEmail` dan `FindByID`):
+- Roles dan permissions diambil **dalam satu statement** bersama data user (disetujui: satu snapshot, lihat tabel urutan di bawah). Kode role/permission tidak bisa berisi koma (CHECK di migration), jadi `string_agg` aman:
   ```sql
-  SELECT r.code FROM user_roles ur JOIN roles r ON r.id = ur.role_id WHERE ur.user_id = ? ORDER BY r.code;
-  SELECT DISTINCT p.code FROM user_roles ur
-    JOIN role_permissions rp ON rp.role_id = ur.role_id
-    JOIN permissions p ON p.id = rp.permission_id
-  WHERE ur.user_id = ? ORDER BY p.code;
+  SELECT u.id, u.name, u.email, u.is_active, u.security_version, u.created_at, u.updated_at,
+    COALESCE((SELECT string_agg(r.code, ',' ORDER BY r.code)
+              FROM user_roles ur JOIN roles r ON r.id = ur.role_id WHERE ur.user_id = u.id), '') AS roles,
+    COALESCE((SELECT string_agg(DISTINCT p.code, ',' ORDER BY p.code)
+              FROM user_roles ur JOIN role_permissions rp ON rp.role_id = ur.role_id
+              JOIN permissions p ON p.id = rp.permission_id WHERE ur.user_id = u.id), '') AS permissions
+  FROM users u WHERE u.id = ?
   ```
-  Pakai `conn(ctx, r.db).Raw(sql, id).Scan(&codes)`.
+  `FindAuthByEmail` menambah `u.password_hash` dan memakai `WHERE u.email = ?`. Fragmen SQL hanya dari konstanta internal; nilai dari user selalu lewat `?`.
+- Kenapa satu statement: dengan query terpisah di READ COMMITTED, urutan "permission dulu, lalu versi" bisa menghasilkan sesi berisi izin **lama** dengan versi **baru**, dan itu lolos dari cek ulang setelah login.
+- **Perangkap `Raw().Scan()`:** 0 baris tidak menghasilkan error. Cek `res.Error` dulu (error DB tetap error DB), lalu `res.RowsAffected == 0` → `entity.ErrNotFound`.
+- String kosong dari `COALESCE` → `[]string{}` (bukan `nil`, karena `strings.Split("", ",")` menghasilkan `[""]`).
+- `CreateWithDefaultRole` membaca user hasil insert **dengan `tx` yang sama**, bukan setelah commit. Kalau dibaca setelah commit dan pembacaan gagal, API melaporkan registrasi gagal padahal user sudah tersimpan. Di dalam transaksi, kegagalan baca ikut di-rollback.
 - `GetSecurityState` hanya `SELECT is_active, security_version ... WHERE id = ?`. Ini query per request, jadi jangan memuat role di sini.
 - Mapping `model.User` → `entity.User` / `entity.AuthUser` di file repository, sama seperti `toCategoryEntity`.
 

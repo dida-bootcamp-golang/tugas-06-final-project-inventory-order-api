@@ -18,23 +18,24 @@ type UserRepository struct{ db *gorm.DB }
 func NewUserRepository(db *gorm.DB) *UserRepository { return &UserRepository{db: db} }
 
 // CreateWithDefaultRole inserts the user and assigns the role marked is_default (viewer) atomically.
-// Steps:
-//  1. conn(ctx, r.db).Transaction(func(tx *gorm.DB) error { ... })
-//  2. inside: tx.Create(&model.User{Name, Email, PasswordHash}) -> mapError(err, false) (duplicate -> entity.ErrDuplicate)
-//  3. tx.Exec("INSERT INTO user_roles (user_id, role_id) SELECT ?, id FROM roles WHERE is_default", m.ID)
+// Steps (all inside conn(ctx, r.db).Transaction(func(tx *gorm.DB) error { ... })):
+//  1. tx.Create(&model.User{Name, Email, PasswordHash}) -> mapError(err, false) (23505 -> entity.ErrDuplicate)
+//  2. tx.Exec("INSERT INTO user_roles (user_id, role_id) SELECT ?, id FROM roles WHERE is_default", m.ID)
 //     RowsAffected must be exactly 1, otherwise return an error so the user row is rolled back.
-//  4. after the transaction: load roles + permissions (helper below) and map to entity.User.
+//  3. read the created user with the SAME tx (findUser(tx, ...)), not r.db after commit:
+//     a failed read then rolls back too, so "error returned" always means "nothing was stored".
 func (r *UserRepository) CreateWithDefaultRole(ctx context.Context, name, email, passwordHash string) (entity.User, error) {
 	return entity.User{}, errTODO
 }
 
-// FindAuthByEmail returns the login view: user, password hash (as entity.Secret), security version,
-// roles and DISTINCT permissions. Unknown email -> entity.ErrNotFound.
+// FindAuthByEmail returns the login view: user, password hash (wrapped in entity.Secret), security version,
+// roles and DISTINCT permissions, all from ONE statement (one snapshot). Unknown email -> entity.ErrNotFound.
 func (r *UserRepository) FindAuthByEmail(ctx context.Context, email string) (entity.AuthUser, error) {
 	return entity.AuthUser{}, errTODO
 }
 
-// FindByID returns the public view for /me. Unknown id -> entity.ErrNotFound.
+// FindByID returns the public view for /me. Same statement shape, but never selects password_hash.
+// Unknown id -> entity.ErrNotFound.
 func (r *UserRepository) FindByID(ctx context.Context, id int64) (entity.User, error) {
 	return entity.User{}, errTODO
 }
@@ -45,13 +46,12 @@ func (r *UserRepository) GetSecurityState(ctx context.Context, id int64) (entity
 	return entity.SecurityState{}, errTODO
 }
 
-// Suggested helper, used by the three read methods:
+// Suggested shape (see docs/tasks/T1-walkthrough.md, "Komponen 4"):
 //
-//	func (r *UserRepository) rolesAndPermissions(ctx context.Context, userID int64) (roles, perms []string, err error)
+//	const userSelect = `...columns + two string_agg subqueries...`         // internal constants only
+//	const authByEmailSQL = `SELECT u.password_hash, ` + userSelect + ` FROM users u WHERE u.email = ?`
+//	const byIDSQL = `SELECT ` + userSelect + ` FROM users u WHERE u.id = ?`
 //
-// with the two queries from docs/DATABASE.md (ORDER BY code, DISTINCT for permissions),
-// executed through conn(ctx, r.db).Raw(sql, userID).Scan(&codes).
-//
-// And a mapper like toCategoryEntity:
-//
-//	func toUserEntity(m model.User, roles, perms []string) entity.User
+//	type userRow struct { ...columns...; PasswordHash string; Roles, Permissions string }
+//	func findUser(db *gorm.DB, sql string, arg any) (userRow, error) // Raw().Scan(); RowsAffected == 0 -> ErrNotFound
+//	func (row userRow) toEntity() entity.User                         // "" -> []string{}, else strings.Split(..., ",")
