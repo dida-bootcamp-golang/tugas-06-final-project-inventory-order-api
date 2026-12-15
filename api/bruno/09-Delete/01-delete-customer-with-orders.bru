@@ -1,0 +1,23 @@
+meta {
+  name: Delete customer with orders
+  type: http
+  seq: 48
+}
+
+delete {
+  url: {{baseUrl}}/api/master/v1/customers/{{customerId}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+tests {
+  test('status 409 CUSTOMER_HAS_ORDERS', function () {
+    expect(res.getStatus()).to.equal(409);
+    var body = res.getBody();
+    expect(body.meta.code).to.equal('CUSTOMER_HAS_ORDERS');
+  });
+}

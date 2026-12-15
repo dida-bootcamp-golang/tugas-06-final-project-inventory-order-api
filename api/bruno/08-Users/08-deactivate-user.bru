@@ -1,0 +1,29 @@
+meta {
+  name: Deactivate user
+  type: http
+  seq: 45
+}
+
+patch {
+  url: {{baseUrl}}/api/users/v1/users/{{newUserId}}/status
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+body:json {
+  {
+    "is_active": false
+  }
+}
+
+tests {
+  test('status 200 SUCCESS', function () {
+    expect(res.getStatus()).to.equal(200);
+    var body = res.getBody();
+    expect(body.meta.code).to.equal('SUCCESS');
+  });
+}

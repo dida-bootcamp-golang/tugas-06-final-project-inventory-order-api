@@ -1,0 +1,29 @@
+meta {
+  name: List customers
+  type: http
+  seq: 22
+}
+
+get {
+  url: {{baseUrl}}/api/master/v1/customers?search=Pelanggan {{runId}}&is_active=true&sort_by=name
+  body: none
+  auth: bearer
+}
+
+params:query {
+  search: Pelanggan {{runId}}
+  is_active: true
+  sort_by: name
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+tests {
+  test('status 200 SUCCESS', function () {
+    expect(res.getStatus()).to.equal(200);
+    var body = res.getBody();
+    expect(body.meta.code).to.equal('SUCCESS');
+  });
+}

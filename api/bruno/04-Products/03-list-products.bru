@@ -1,0 +1,32 @@
+meta {
+  name: List products
+  type: http
+  seq: 17
+}
+
+get {
+  url: {{baseUrl}}/api/master/v1/products?search=SKU-{{runId}}&category_id={{categoryId}}&is_active=true&min_price=0&sort_by=price&sort_order=desc
+  body: none
+  auth: bearer
+}
+
+params:query {
+  search: SKU-{{runId}}
+  category_id: {{categoryId}}
+  is_active: true
+  min_price: 0
+  sort_by: price
+  sort_order: desc
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+tests {
+  test('status 200 SUCCESS', function () {
+    expect(res.getStatus()).to.equal(200);
+    var body = res.getBody();
+    expect(body.meta.code).to.equal('SUCCESS');
+  });
+}

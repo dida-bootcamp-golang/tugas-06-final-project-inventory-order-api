@@ -1,0 +1,23 @@
+meta {
+  name: Me
+  type: http
+  seq: 8
+}
+
+get {
+  url: {{baseUrl}}/api/auth/v1/me
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+tests {
+  test('status 200 SUCCESS', function () {
+    expect(res.getStatus()).to.equal(200);
+    var body = res.getBody();
+    expect(body.meta.code).to.equal('SUCCESS');
+  });
+}

@@ -1,0 +1,27 @@
+meta {
+  name: Register duplicate email
+  type: http
+  seq: 6
+}
+
+post {
+  url: {{baseUrl}}/api/auth/v1/register
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "name": "Demo User",
+    "email": "user{{runId}}@example.test",
+    "password": "Demo-Pass#{{runId}}"
+  }
+}
+
+tests {
+  test('status 409 EMAIL_TAKEN', function () {
+    expect(res.getStatus()).to.equal(409);
+    var body = res.getBody();
+    expect(body.meta.code).to.equal('EMAIL_TAKEN');
+  });
+}

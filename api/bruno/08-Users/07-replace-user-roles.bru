@@ -1,0 +1,31 @@
+meta {
+  name: Replace user roles
+  type: http
+  seq: 44
+}
+
+put {
+  url: {{baseUrl}}/api/users/v1/users/{{newUserId}}/roles
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+body:json {
+  {
+    "role_codes": [
+      "warehouse"
+    ]
+  }
+}
+
+tests {
+  test('status 200 SUCCESS', function () {
+    expect(res.getStatus()).to.equal(200);
+    var body = res.getBody();
+    expect(body.meta.code).to.equal('SUCCESS');
+  });
+}

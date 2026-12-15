@@ -1,0 +1,32 @@
+meta {
+  name: Create category
+  type: http
+  seq: 10
+}
+
+post {
+  url: {{baseUrl}}/api/master/v1/categories
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+body:json {
+  {
+    "name": "Kategori {{runId}}",
+    "description": "Dibuat oleh koleksi API"
+  }
+}
+
+tests {
+  test('status 201 SUCCESS', function () {
+    expect(res.getStatus()).to.equal(201);
+    var body = res.getBody();
+    expect(body.meta.code).to.equal('SUCCESS');
+  });
+  var body = res.getBody();
+  bru.setVar('categoryId', body.data.id);
+}

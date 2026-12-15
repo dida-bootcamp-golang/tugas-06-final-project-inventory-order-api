@@ -1,0 +1,23 @@
+meta {
+  name: Delete unused category
+  type: http
+  seq: 52
+}
+
+delete {
+  url: {{baseUrl}}/api/master/v1/categories/{{tempCategoryId}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+tests {
+  test('status 200 SUCCESS', function () {
+    expect(res.getStatus()).to.equal(200);
+    var body = res.getBody();
+    expect(body.meta.code).to.equal('SUCCESS');
+  });
+}

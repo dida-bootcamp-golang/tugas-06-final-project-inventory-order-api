@@ -1,0 +1,29 @@
+meta {
+  name: All stock movements
+  type: http
+  seq: 30
+}
+
+get {
+  url: {{baseUrl}}/api/inventory/v1/stock-movements?type=stock_in&date_from=2026-01-01&limit=20
+  body: none
+  auth: bearer
+}
+
+params:query {
+  type: stock_in
+  date_from: 2026-01-01
+  limit: 20
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+tests {
+  test('status 200 SUCCESS', function () {
+    expect(res.getStatus()).to.equal(200);
+    var body = res.getBody();
+    expect(body.meta.code).to.equal('SUCCESS');
+  });
+}

@@ -1,0 +1,21 @@
+{
+  "name": "local",
+  "values": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8090",
+      "enabled": true
+    },
+    {
+      "key": "adminEmail",
+      "value": "admin@inventory.test",
+      "enabled": true
+    },
+    {
+      "key": "adminPassword",
+      "value": "",
+      "enabled": true,
+      "type": "secret"
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+meta {
+  name: Me after logout
+  type: http
+  seq: 54
+}
+
+get {
+  url: {{baseUrl}}/api/auth/v1/me
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+tests {
+  test('status 401 SESSION_REVOKED', function () {
+    expect(res.getStatus()).to.equal(401);
+    var body = res.getBody();
+    expect(body.meta.code).to.equal('SESSION_REVOKED');
+  });
+}

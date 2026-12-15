@@ -1,0 +1,30 @@
+meta {
+  name: List users
+  type: http
+  seq: 42
+}
+
+get {
+  url: {{baseUrl}}/api/users/v1/users?search=user{{runId}}&role=viewer&is_active=true&sort_by=email
+  body: none
+  auth: bearer
+}
+
+params:query {
+  search: user{{runId}}
+  role: viewer
+  is_active: true
+  sort_by: email
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+tests {
+  test('status 200 SUCCESS', function () {
+    expect(res.getStatus()).to.equal(200);
+    var body = res.getBody();
+    expect(body.meta.code).to.equal('SUCCESS');
+  });
+}

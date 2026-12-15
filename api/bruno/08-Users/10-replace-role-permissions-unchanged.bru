@@ -1,0 +1,29 @@
+meta {
+  name: Replace role permissions (unchanged)
+  type: http
+  seq: 47
+}
+
+put {
+  url: {{baseUrl}}/api/users/v1/roles/{{viewerRoleId}}/permissions
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+body:json {
+  {
+    "permission_codes": {{viewerPermissions}}
+  }
+}
+
+tests {
+  test('status 200 SUCCESS', function () {
+    expect(res.getStatus()).to.equal(200);
+    var body = res.getBody();
+    expect(body.meta.code).to.equal('SUCCESS');
+  });
+}

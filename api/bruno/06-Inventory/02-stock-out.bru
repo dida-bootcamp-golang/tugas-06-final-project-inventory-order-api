@@ -1,0 +1,30 @@
+meta {
+  name: Stock out
+  type: http
+  seq: 26
+}
+
+post {
+  url: {{baseUrl}}/api/inventory/v1/products/{{productId}}/stock-out
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+body:json {
+  {
+    "quantity": 1,
+    "reason": "Barang rusak"
+  }
+}
+
+tests {
+  test('status 201 SUCCESS', function () {
+    expect(res.getStatus()).to.equal(201);
+    var body = res.getBody();
+    expect(body.meta.code).to.equal('SUCCESS');
+  });
+}

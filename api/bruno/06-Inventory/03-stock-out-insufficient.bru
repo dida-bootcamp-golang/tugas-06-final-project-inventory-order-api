@@ -1,0 +1,30 @@
+meta {
+  name: Stock out insufficient
+  type: http
+  seq: 27
+}
+
+post {
+  url: {{baseUrl}}/api/inventory/v1/products/{{productId}}/stock-out
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+body:json {
+  {
+    "quantity": 1000000,
+    "reason": "Melebihi stok"
+  }
+}
+
+tests {
+  test('status 409 INSUFFICIENT_STOCK', function () {
+    expect(res.getStatus()).to.equal(409);
+    var body = res.getBody();
+    expect(body.meta.code).to.equal('INSUFFICIENT_STOCK');
+  });
+}

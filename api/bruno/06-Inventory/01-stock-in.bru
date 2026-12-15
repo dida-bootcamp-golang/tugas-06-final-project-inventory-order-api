@@ -1,0 +1,30 @@
+meta {
+  name: Stock in
+  type: http
+  seq: 25
+}
+
+post {
+  url: {{baseUrl}}/api/inventory/v1/products/{{productId}}/stock-in
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+body:json {
+  {
+    "quantity": 10,
+    "reason": "Barang masuk dari supplier"
+  }
+}
+
+tests {
+  test('status 201 SUCCESS', function () {
+    expect(res.getStatus()).to.equal(201);
+    var body = res.getBody();
+    expect(body.meta.code).to.equal('SUCCESS');
+  });
+}

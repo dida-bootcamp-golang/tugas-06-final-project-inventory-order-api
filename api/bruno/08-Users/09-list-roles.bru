@@ -1,0 +1,26 @@
+meta {
+  name: List roles
+  type: http
+  seq: 46
+}
+
+get {
+  url: {{baseUrl}}/api/users/v1/roles
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+tests {
+  test('status 200 SUCCESS', function () {
+    expect(res.getStatus()).to.equal(200);
+    var body = res.getBody();
+    expect(body.meta.code).to.equal('SUCCESS');
+  });
+  var body = res.getBody();
+  bru.setVar('viewerRoleId', body.data.find(r => r.code === 'viewer').id);
+  bru.setVar('viewerPermissions', JSON.stringify(body.data.find(r => r.code === 'viewer').permissions));
+}

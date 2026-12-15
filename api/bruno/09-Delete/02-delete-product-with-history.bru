@@ -1,0 +1,23 @@
+meta {
+  name: Delete product with history
+  type: http
+  seq: 49
+}
+
+delete {
+  url: {{baseUrl}}/api/master/v1/products/{{productId}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+tests {
+  test('status 409 PRODUCT_IN_USE', function () {
+    expect(res.getStatus()).to.equal(409);
+    var body = res.getBody();
+    expect(body.meta.code).to.equal('PRODUCT_IN_USE');
+  });
+}

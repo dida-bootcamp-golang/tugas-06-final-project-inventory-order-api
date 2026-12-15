@@ -1,0 +1,23 @@
+meta {
+  name: Delete category with products
+  type: http
+  seq: 50
+}
+
+delete {
+  url: {{baseUrl}}/api/master/v1/categories/{{categoryId}}
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+tests {
+  test('status 409 CATEGORY_IN_USE', function () {
+    expect(res.getStatus()).to.equal(409);
+    var body = res.getBody();
+    expect(body.meta.code).to.equal('CATEGORY_IN_USE');
+  });
+}

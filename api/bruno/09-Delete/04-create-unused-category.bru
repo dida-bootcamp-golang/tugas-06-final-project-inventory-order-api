@@ -1,0 +1,31 @@
+meta {
+  name: Create unused category
+  type: http
+  seq: 51
+}
+
+post {
+  url: {{baseUrl}}/api/master/v1/categories
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+body:json {
+  {
+    "name": "Sementara {{runId}}"
+  }
+}
+
+tests {
+  test('status 201 SUCCESS', function () {
+    expect(res.getStatus()).to.equal(201);
+    var body = res.getBody();
+    expect(body.meta.code).to.equal('SUCCESS');
+  });
+  var body = res.getBody();
+  bru.setVar('tempCategoryId', body.data.id);
+}

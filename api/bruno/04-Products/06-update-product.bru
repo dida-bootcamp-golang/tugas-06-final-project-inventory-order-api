@@ -1,0 +1,34 @@
+meta {
+  name: Update product
+  type: http
+  seq: 20
+}
+
+put {
+  url: {{baseUrl}}/api/master/v1/products/{{productId}}
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+body:json {
+  {
+    "sku": "SKU-{{runId}}",
+    "name": "Produk {{runId}}",
+    "description": "Produk demo",
+    "category_id": {{categoryId}},
+    "price": 175000,
+    "is_active": true
+  }
+}
+
+tests {
+  test('status 200 SUCCESS', function () {
+    expect(res.getStatus()).to.equal(200);
+    var body = res.getBody();
+    expect(body.meta.code).to.equal('SUCCESS');
+  });
+}

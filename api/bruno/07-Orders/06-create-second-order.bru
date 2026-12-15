@@ -1,0 +1,38 @@
+meta {
+  name: Create second order
+  type: http
+  seq: 36
+}
+
+post {
+  url: {{baseUrl}}/api/sales/v1/orders
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+body:json {
+  {
+    "customer_id": {{customerId}},
+    "notes": "Pesanan demo",
+    "items": [
+      {
+        "product_id": {{productId}},
+        "quantity": 2
+      }
+    ]
+  }
+}
+
+tests {
+  test('status 201 SUCCESS', function () {
+    expect(res.getStatus()).to.equal(201);
+    var body = res.getBody();
+    expect(body.meta.code).to.equal('SUCCESS');
+  });
+  var body = res.getBody();
+  bru.setVar('orderId2', body.data.id);
+}

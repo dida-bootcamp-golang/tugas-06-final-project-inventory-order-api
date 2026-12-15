@@ -1,0 +1,29 @@
+meta {
+  name: Cancel completed order
+  type: http
+  seq: 35
+}
+
+post {
+  url: {{baseUrl}}/api/sales/v1/orders/{{orderId}}/cancel
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+body:json {
+  {
+    "reason": "Terlambat"
+  }
+}
+
+tests {
+  test('status 409 INVALID_ORDER_STATE', function () {
+    expect(res.getStatus()).to.equal(409);
+    var body = res.getBody();
+    expect(body.meta.code).to.equal('INVALID_ORDER_STATE');
+  });
+}

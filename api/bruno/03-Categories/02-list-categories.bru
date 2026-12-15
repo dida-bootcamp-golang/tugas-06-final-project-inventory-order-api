@@ -1,0 +1,31 @@
+meta {
+  name: List categories
+  type: http
+  seq: 11
+}
+
+get {
+  url: {{baseUrl}}/api/master/v1/categories?search=Kategori&sort_by=name&sort_order=asc&page=1&limit=10
+  body: none
+  auth: bearer
+}
+
+params:query {
+  search: Kategori
+  sort_by: name
+  sort_order: asc
+  page: 1
+  limit: 10
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+tests {
+  test('status 200 SUCCESS', function () {
+    expect(res.getStatus()).to.equal(200);
+    var body = res.getBody();
+    expect(body.meta.code).to.equal('SUCCESS');
+  });
+}

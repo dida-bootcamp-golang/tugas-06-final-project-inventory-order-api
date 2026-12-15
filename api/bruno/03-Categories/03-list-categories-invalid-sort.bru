@@ -1,0 +1,27 @@
+meta {
+  name: List categories invalid sort
+  type: http
+  seq: 12
+}
+
+get {
+  url: {{baseUrl}}/api/master/v1/categories?sort_by=password_hash
+  body: none
+  auth: bearer
+}
+
+params:query {
+  sort_by: password_hash
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+tests {
+  test('status 400 INVALID_QUERY_PARAMETER', function () {
+    expect(res.getStatus()).to.equal(400);
+    var body = res.getBody();
+    expect(body.meta.code).to.equal('INVALID_QUERY_PARAMETER');
+  });
+}

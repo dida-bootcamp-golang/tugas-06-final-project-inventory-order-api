@@ -1,0 +1,33 @@
+meta {
+  name: Update customer
+  type: http
+  seq: 24
+}
+
+put {
+  url: {{baseUrl}}/api/master/v1/customers/{{customerId}}
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+body:json {
+  {
+    "name": "Pelanggan {{runId}}",
+    "email": "cust{{runId}}@example.test",
+    "phone": "081234567890",
+    "address": "Jl. Contoh No. 4",
+    "is_active": true
+  }
+}
+
+tests {
+  test('status 200 SUCCESS', function () {
+    expect(res.getStatus()).to.equal(200);
+    var body = res.getBody();
+    expect(body.meta.code).to.equal('SUCCESS');
+  });
+}

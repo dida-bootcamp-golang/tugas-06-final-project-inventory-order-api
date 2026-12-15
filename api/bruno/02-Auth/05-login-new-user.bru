@@ -1,0 +1,28 @@
+meta {
+  name: Login new user
+  type: http
+  seq: 7
+}
+
+post {
+  url: {{baseUrl}}/api/auth/v1/login
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "email": "user{{runId}}@example.test",
+    "password": "Demo-Pass#{{runId}}"
+  }
+}
+
+tests {
+  test('status 200 SUCCESS', function () {
+    expect(res.getStatus()).to.equal(200);
+    var body = res.getBody();
+    expect(body.meta.code).to.equal('SUCCESS');
+  });
+  var body = res.getBody();
+  bru.setVar('userToken', body.data.access_token);
+}

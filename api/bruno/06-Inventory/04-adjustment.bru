@@ -1,0 +1,30 @@
+meta {
+  name: Adjustment
+  type: http
+  seq: 28
+}
+
+post {
+  url: {{baseUrl}}/api/inventory/v1/products/{{productId}}/adjustments
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+body:json {
+  {
+    "counted_stock": 20,
+    "reason": "Stock opname"
+  }
+}
+
+tests {
+  test('status 201 SUCCESS', function () {
+    expect(res.getStatus()).to.equal(201);
+    var body = res.getBody();
+    expect(body.meta.code).to.equal('SUCCESS');
+  });
+}

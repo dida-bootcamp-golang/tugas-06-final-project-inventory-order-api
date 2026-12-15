@@ -1,0 +1,35 @@
+meta {
+  name: Create customer
+  type: http
+  seq: 21
+}
+
+post {
+  url: {{baseUrl}}/api/master/v1/customers
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+body:json {
+  {
+    "name": "Pelanggan {{runId}}",
+    "email": "cust{{runId}}@example.test",
+    "phone": "081234567890",
+    "address": "Jl. Contoh No. 3",
+    "is_active": true
+  }
+}
+
+tests {
+  test('status 201 SUCCESS', function () {
+    expect(res.getStatus()).to.equal(201);
+    var body = res.getBody();
+    expect(body.meta.code).to.equal('SUCCESS');
+  });
+  var body = res.getBody();
+  bru.setVar('customerId', body.data.id);
+}

@@ -1,0 +1,36 @@
+meta {
+  name: Create product
+  type: http
+  seq: 15
+}
+
+post {
+  url: {{baseUrl}}/api/master/v1/products
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+body:json {
+  {
+    "sku": "SKU-{{runId}}",
+    "name": "Produk {{runId}}",
+    "description": "Produk demo",
+    "category_id": {{categoryId}},
+    "price": 150000,
+    "is_active": true
+  }
+}
+
+tests {
+  test('status 201 SUCCESS', function () {
+    expect(res.getStatus()).to.equal(201);
+    var body = res.getBody();
+    expect(body.meta.code).to.equal('SUCCESS');
+  });
+  var body = res.getBody();
+  bru.setVar('productId', body.data.id);
+}

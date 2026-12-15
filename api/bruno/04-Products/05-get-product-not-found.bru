@@ -1,0 +1,23 @@
+meta {
+  name: Get product not found
+  type: http
+  seq: 19
+}
+
+get {
+  url: {{baseUrl}}/api/master/v1/products/999999999
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+tests {
+  test('status 404 PRODUCT_NOT_FOUND', function () {
+    expect(res.getStatus()).to.equal(404);
+    var body = res.getBody();
+    expect(body.meta.code).to.equal('PRODUCT_NOT_FOUND');
+  });
+}

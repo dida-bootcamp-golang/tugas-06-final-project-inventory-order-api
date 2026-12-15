@@ -1,0 +1,30 @@
+meta {
+  name: Update category
+  type: http
+  seq: 14
+}
+
+put {
+  url: {{baseUrl}}/api/master/v1/categories/{{categoryId}}
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+body:json {
+  {
+    "name": "Kategori {{runId}} (ubah)",
+    "description": "Diubah oleh koleksi API"
+  }
+}
+
+tests {
+  test('status 200 SUCCESS', function () {
+    expect(res.getStatus()).to.equal(200);
+    var body = res.getBody();
+    expect(body.meta.code).to.equal('SUCCESS');
+  });
+}

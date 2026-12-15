@@ -1,0 +1,23 @@
+meta {
+  name: Complete order
+  type: http
+  seq: 34
+}
+
+post {
+  url: {{baseUrl}}/api/sales/v1/orders/{{orderId}}/complete
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+tests {
+  test('status 200 SUCCESS', function () {
+    expect(res.getStatus()).to.equal(200);
+    var body = res.getBody();
+    expect(body.meta.code).to.equal('SUCCESS');
+  });
+}
