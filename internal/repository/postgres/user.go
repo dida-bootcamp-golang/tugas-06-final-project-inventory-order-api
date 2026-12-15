@@ -2,56 +2,141 @@ package postgres
 
 import (
 	"context"
-	"errors"
+	"fmt"
+	"strings"
+	"time"
 
 	"gorm.io/gorm"
 
 	"inventory-order-api/internal/entity"
+	model "inventory-order-api/internal/model/postgres"
 )
 
-// errTODO marks the parts of T1 component 4 that are implemented by the project owner.
-// Remove it when every method is done. Guide: docs/tasks/T1-walkthrough.md, "Komponen 4".
-var errTODO = errors.New("TODO(T1-4): not implemented")
+// userSelect reads the user, its roles and its distinct permissions in ONE statement, so all of them
+// come from the same snapshot as security_version. Role and permission codes cannot contain commas
+// (CHECK constraints in migration 00001), which makes the comma-joined aggregates safe to split.
+const userSelect = `u.id, u.name, u.email, u.is_active, u.security_version, u.created_at, u.updated_at,
+	COALESCE((SELECT string_agg(r.code, ',' ORDER BY r.code)
+		FROM user_roles ur JOIN roles r ON r.id = ur.role_id
+		WHERE ur.user_id = u.id), '') AS roles,
+	COALESCE((SELECT string_agg(DISTINCT p.code, ',' ORDER BY p.code)
+		FROM user_roles ur
+		JOIN role_permissions rp ON rp.role_id = ur.role_id
+		JOIN permissions p ON p.id = rp.permission_id
+		WHERE ur.user_id = u.id), '') AS permissions`
+
+const (
+	authByEmailSQL = `SELECT u.password_hash, ` + userSelect + ` FROM users u WHERE u.email = ?`
+	byIDSQL        = `SELECT ` + userSelect + ` FROM users u WHERE u.id = ?`
+	assignRoleSQL  = `INSERT INTO user_roles (user_id, role_id) SELECT ?, id FROM roles WHERE is_default`
+)
+
+type userRow struct {
+	ID              int64
+	Name            string
+	Email           string
+	PasswordHash    string // only filled by authByEmailSQL
+	IsActive        bool
+	SecurityVersion int64
+	CreatedAt       time.Time
+	UpdatedAt       time.Time
+	Roles           string
+	Permissions     string
+}
 
 type UserRepository struct{ db *gorm.DB }
 
 func NewUserRepository(db *gorm.DB) *UserRepository { return &UserRepository{db: db} }
 
-// CreateWithDefaultRole inserts the user and assigns the role marked is_default (viewer) atomically.
-// Steps (all inside conn(ctx, r.db).Transaction(func(tx *gorm.DB) error { ... })):
-//  1. tx.Create(&model.User{Name, Email, PasswordHash}) -> mapError(err, false) (23505 -> entity.ErrDuplicate)
-//  2. tx.Exec("INSERT INTO user_roles (user_id, role_id) SELECT ?, id FROM roles WHERE is_default", m.ID)
-//     RowsAffected must be exactly 1, otherwise return an error so the user row is rolled back.
-//  3. read the created user with the SAME tx (findUser(tx, ...)), not r.db after commit:
-//     a failed read then rolls back too, so "error returned" always means "nothing was stored".
+// CreateWithDefaultRole inserts the user, assigns the is_default role and reads the result back,
+// all in one transaction: an error always means nothing was stored.
 func (r *UserRepository) CreateWithDefaultRole(ctx context.Context, name, email, passwordHash string) (entity.User, error) {
-	return entity.User{}, errTODO
+	var created entity.User
+	err := conn(ctx, r.db).Transaction(func(tx *gorm.DB) error {
+		m := model.User{Name: name, Email: email, PasswordHash: passwordHash}
+		if err := tx.Create(&m).Error; err != nil {
+			return mapError(err, false)
+		}
+		res := tx.Exec(assignRoleSQL, m.ID)
+		if res.Error != nil {
+			return res.Error
+		}
+		if res.RowsAffected != 1 {
+			return fmt.Errorf("assign default role: %d default roles configured, want exactly 1", res.RowsAffected)
+		}
+		row, err := findUser(tx, byIDSQL, m.ID)
+		if err != nil {
+			return err
+		}
+		created = row.toEntity()
+		return nil
+	})
+	if err != nil {
+		return entity.User{}, err
+	}
+	return created, nil
 }
 
-// FindAuthByEmail returns the login view: user, password hash (wrapped in entity.Secret), security version,
-// roles and DISTINCT permissions, all from ONE statement (one snapshot). Unknown email -> entity.ErrNotFound.
 func (r *UserRepository) FindAuthByEmail(ctx context.Context, email string) (entity.AuthUser, error) {
-	return entity.AuthUser{}, errTODO
+	row, err := findUser(conn(ctx, r.db), authByEmailSQL, email)
+	if err != nil {
+		return entity.AuthUser{}, err
+	}
+	return entity.AuthUser{
+		User:            row.toEntity(),
+		PasswordHash:    entity.Secret(row.PasswordHash),
+		SecurityVersion: row.SecurityVersion,
+	}, nil
 }
 
-// FindByID returns the public view for /me. Same statement shape, but never selects password_hash.
-// Unknown id -> entity.ErrNotFound.
 func (r *UserRepository) FindByID(ctx context.Context, id int64) (entity.User, error) {
-	return entity.User{}, errTODO
+	row, err := findUser(conn(ctx, r.db), byIDSQL, id)
+	if err != nil {
+		return entity.User{}, err
+	}
+	return row.toEntity(), nil
 }
 
-// GetSecurityState runs on every authenticated request: select only is_active and security_version
-// by primary key, nothing else. Unknown id -> entity.ErrNotFound.
+// GetSecurityState runs on every authenticated request, so it reads two columns by primary key only.
 func (r *UserRepository) GetSecurityState(ctx context.Context, id int64) (entity.SecurityState, error) {
-	return entity.SecurityState{}, errTODO
+	var m model.User
+	if err := conn(ctx, r.db).Select("is_active", "security_version").Take(&m, id).Error; err != nil {
+		return entity.SecurityState{}, mapError(err, false)
+	}
+	return entity.SecurityState{IsActive: m.IsActive, Version: m.SecurityVersion}, nil
 }
 
-// Suggested shape (see docs/tasks/T1-walkthrough.md, "Komponen 4"):
-//
-//	const userSelect = `...columns + two string_agg subqueries...`         // internal constants only
-//	const authByEmailSQL = `SELECT u.password_hash, ` + userSelect + ` FROM users u WHERE u.email = ?`
-//	const byIDSQL = `SELECT ` + userSelect + ` FROM users u WHERE u.id = ?`
-//
-//	type userRow struct { ...columns...; PasswordHash string; Roles, Permissions string }
-//	func findUser(db *gorm.DB, sql string, arg any) (userRow, error) // Raw().Scan(); RowsAffected == 0 -> ErrNotFound
-//	func (row userRow) toEntity() entity.User                         // "" -> []string{}, else strings.Split(..., ",")
+// findUser takes the connection explicitly so CreateWithDefaultRole can read through its own tx.
+// Raw().Scan() reports zero rows as success, hence the RowsAffected check after the error check.
+func findUser(db *gorm.DB, sql string, arg any) (userRow, error) {
+	var row userRow
+	res := db.Raw(sql, arg).Scan(&row)
+	if res.Error != nil {
+		return userRow{}, res.Error
+	}
+	if res.RowsAffected == 0 {
+		return userRow{}, entity.ErrNotFound
+	}
+	return row, nil
+}
+
+func (row userRow) toEntity() entity.User {
+	return entity.User{
+		ID:          row.ID,
+		Name:        row.Name,
+		Email:       row.Email,
+		IsActive:    row.IsActive,
+		Roles:       splitCodes(row.Roles),
+		Permissions: splitCodes(row.Permissions),
+		CreatedAt:   row.CreatedAt,
+		UpdatedAt:   row.UpdatedAt,
+	}
+}
+
+// splitCodes turns the aggregate into a slice; strings.Split("", ",") would give [""].
+func splitCodes(s string) []string {
+	if s == "" {
+		return []string{}
+	}
+	return strings.Split(s, ",")
+}
