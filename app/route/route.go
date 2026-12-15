@@ -53,5 +53,6 @@ func New(dep Dependency) *gin.Engine {
 	}
 	registerMaster(r, dep)
 	registerInventory(r, dep)
+	registerSales(r, dep)
 	return r
 }

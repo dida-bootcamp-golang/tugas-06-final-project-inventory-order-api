@@ -15,4 +15,6 @@ var (
 	ErrInsufficientStock = errors.New("insufficient stock")
 	// ErrOutOfRange: a numeric value does not fit its column (SQLSTATE 22003), e.g. stock overflow.
 	ErrOutOfRange = errors.New("numeric value out of range")
+	// ErrStateConflict: a conditional state transition matched no row although the record exists.
+	ErrStateConflict = errors.New("record is not in the required state")
 )

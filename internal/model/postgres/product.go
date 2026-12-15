@@ -13,6 +13,7 @@ type Product struct {
 	IsActive    bool `gorm:"default:true"`
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
+	Category    Category `gorm:"foreignKey:CategoryID"`
 }
 
 func (Product) TableName() string { return "products" }
