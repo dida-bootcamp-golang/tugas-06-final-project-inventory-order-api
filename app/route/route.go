@@ -1,0 +1,51 @@
+// Package route is the composition root for HTTP: it builds the engine, global middleware,
+// and wires repository -> usecase -> handler for every feature (constructor injection).
+package route
+
+import (
+	"log/slog"
+
+	"github.com/gin-gonic/gin"
+	"github.com/redis/go-redis/v9"
+	"gorm.io/gorm"
+
+	"inventory-order-api/app/middleware"
+	"inventory-order-api/common/apperror"
+	"inventory-order-api/common/config"
+	"inventory-order-api/common/handler/api"
+	"inventory-order-api/common/validator"
+)
+
+type Dependency struct {
+	Config   config.Config
+	Logger   *slog.Logger
+	DB       *gorm.DB
+	Redis    *redis.Client
+	Verifier middleware.SessionVerifier
+}
+
+func New(dep Dependency) *gin.Engine {
+	// Gin's debug route dump is plain text and would break the JSON log stream.
+	if dep.Config.Log.Level != "debug" {
+		gin.SetMode(gin.ReleaseMode)
+	}
+	validator.Setup()
+
+	r := gin.New()
+	r.HandleMethodNotAllowed = true
+	_ = r.SetTrustedProxies(nil) // ClientIP() uses the socket address unless a proxy is configured
+	r.Use(
+		middleware.RequestID(),
+		middleware.AccessLog(dep.Logger),
+		middleware.Recovery(dep.Logger),
+		middleware.BodyLimit(dep.Config.HTTP.MaxBodyBytes),
+	)
+	r.NoRoute(func(c *gin.Context) { api.Error(c, apperror.NotFound(apperror.CodeNotFound, "route not found")) })
+	r.NoMethod(func(c *gin.Context) {
+		api.Error(c, apperror.New(apperror.KindMethodNotAllowed, "METHOD_NOT_ALLOWED", "method not allowed"))
+	})
+
+	registerHealth(r, dep)
+	registerMaster(r, dep)
+	return r
+}
