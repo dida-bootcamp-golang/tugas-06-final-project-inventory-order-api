@@ -46,7 +46,8 @@ test: ## unit tests
 	go test -race -count=1 ./...
 
 test-integration: ## unit + integration tests against the *_test database
-	APP_TEST_POSTGRES_DSN='$(TEST_DSN)' \
+	@echo "go test -tags integration -race -count=1 -p 1 ./... (test credentials not echoed)"
+	@APP_TEST_POSTGRES_DSN='$(TEST_DSN)' \
 	APP_TEST_REDIS_ADDR=127.0.0.1:$(REDIS_PORT) APP_TEST_REDIS_PASSWORD='$(REDIS_PASSWORD)' APP_TEST_REDIS_DB=15 \
 	go test -tags integration -race -count=1 -p 1 ./...
 
