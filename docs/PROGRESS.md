@@ -4,6 +4,14 @@ Status: **Planned**, **Implemented** (kode ada), **Tested** (test otomatis lulus
 
 Terakhir diperbarui: 2026-12-16.
 
+## Checkpoint (dipakai untuk melanjutkan sesi)
+
+- **Milestone sekarang:** T2 Product.
+- **Selesai:** T1 Verified (lihat `TESTING.md`); rotasi password dev Postgres + Redis (2026-12-16) setelah terekspos di log lokal: role Postgres diubah dengan `ALTER ROLE` lewat stdin, `.env` + `config.json` diperbarui, kedua kontainer dibuat ulang dengan volume yang sama, data dev utuh, password lama ditolak, password baru tidak muncul di log rtk, transkrip, maupun git. JWT secret tidak dirotasi (tidak ada bukti terekspos).
+- **Backup terakhir:** `~/Backups/inventory-order-api-20261216-062713.bundle` (25 commit).
+- **Blocker:** tidak ada.
+- **Langkah berikutnya:** T2 Product (`docs/tasks/T2-product.md`).
+
 ## Fitur
 
 | Area | Status | Dikerjakan oleh | Bukti |
