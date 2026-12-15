@@ -2,6 +2,7 @@
 package api
 
 import (
+	"encoding/json"
 	"net/http"
 	"time"
 
@@ -18,7 +19,7 @@ const ErrorKey = "app_error"
 var jakarta = time.FixedZone("WIB", 7*60*60)
 
 func Success(c *gin.Context, status int, message string, data any) {
-	c.JSON(status, dto.ApiResponse{
+	write(c, status, dto.ApiResponse{
 		Meta: dto.Meta{
 			LogCode: reqctx.RequestID(c.Request.Context()),
 			Code:    "SUCCESS",
@@ -43,7 +44,8 @@ func Error(c *gin.Context, err error) {
 	if details == nil {
 		details = []apperror.FieldError{}
 	}
-	c.AbortWithStatusJSON(status, dto.ApiResponse{
+	c.Abort()
+	write(c, status, dto.ApiResponse{
 		Meta: dto.Meta{
 			LogCode: reqctx.RequestID(c.Request.Context()),
 			Code:    appErr.Code,
@@ -54,6 +56,23 @@ func Error(c *gin.Context, err error) {
 		},
 		Data: nil,
 	})
+}
+
+// write marshals before touching the status code. gin's c.JSON sets the status first, so a
+// marshal failure there would still send that status (e.g. 200) with an empty body.
+func write(c *gin.Context, status int, body dto.ApiResponse) {
+	b, err := json.Marshal(body)
+	if err != nil {
+		if body.Meta.Code == apperror.CodeInternal {
+			// The error envelope itself failed: send a minimal body and stop recursing.
+			c.Data(http.StatusInternalServerError, "application/json; charset=utf-8",
+				[]byte(`{"meta":{"code":"INTERNAL_ERROR","message":"internal server error"},"data":null}`))
+			return
+		}
+		Error(c, apperror.Internal(err))
+		return
+	}
+	c.Data(status, "application/json; charset=utf-8", b)
 }
 
 func now() string { return time.Now().In(jakarta).Format(time.RFC3339) }
