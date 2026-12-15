@@ -14,7 +14,7 @@ Kerjakan dari bawah ke atas. Setiap komponen bisa di-test tanpa menunggu kompone
 | 2 | Password hasher | `internal/security/password.go` | unit | – |
 | 3 | JWT token manager | `internal/security/jwt.go` | unit | – |
 | 4 | Model + UserRepository | `internal/model/postgres/user.go`, `internal/repository/postgres/user.go` | integration | Postgres |
-| 5 | SessionStore | `internal/repository/redis/session.go` | integration | Redis DB 15 |
+| 5 | SessionStore | `internal/repository/redisstore/session.go` | integration | Redis DB 15 |
 | 6 | Auth usecase | `app/features/auth/usecase/{index,auth,verify}.go` | unit (fake) | – |
 | 7 | DTO, handler, route, wiring | `app/features/auth/{dto,handler}`, `app/route/auth.go`, `app/route/route.go`, `main.go` | integration HTTP | keduanya |
 | 8 | Verifikasi ke infrastruktur asli | `scripts/` (disiapkan Claude), `docs/TESTING.md` | manual + script | keduanya |
@@ -368,7 +368,7 @@ FindByID(ctx context.Context, userID int64) (entity.User, error) // for /me
 
 ## Komponen 5: SessionStore (Redis)
 
-**File:** `internal/repository/redis/session.go`. Ini *client* infrastruktur yang memang punya tanggung jawab jelas: format penyimpanan + operasi atomik.
+**File:** `internal/repository/redisstore/session.go`. Ini *client* infrastruktur yang memang punya tanggung jawab jelas: format penyimpanan + operasi atomik.
 
 ### Format penyimpanan
 

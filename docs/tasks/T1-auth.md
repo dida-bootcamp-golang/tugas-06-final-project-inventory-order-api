@@ -19,7 +19,7 @@ Requirement: 7, 8, 9, 22. Desain keamanan lengkap ada di `docs/SECURITY.md`. Bac
 internal/entity/user.go                   User (tanpa password hash di response), AuthUser (untuk login: + PasswordHash, SecurityVersion, Roles, Permissions)
 internal/model/postgres/user.go           model users (+ relasi roles jika perlu)
 internal/repository/postgres/user.go      UserRepository
-internal/repository/redis/session.go      SessionStore (go-redis)
+internal/repository/redisstore/session.go      SessionStore (go-redis)
 internal/security/password.go             bcrypt hasher
 internal/security/jwt.go                  issue + parse JWT (golang-jwt/jwt/v5)
 app/features/auth/{handler,usecase,dto}/  mengikuti pola category

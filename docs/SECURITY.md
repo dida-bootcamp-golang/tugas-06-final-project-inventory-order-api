@@ -35,7 +35,7 @@ Kenapa langkah 5 ada, padahal biayanya satu query PK per request: D9 mensyaratka
 | akun dinonaktifkan (T6) | `is_active = false`, versi +1 | DEL sesi |
 | ganti password (T6) | hash baru, versi +1 | DEL sesi; user harus login ulang |
 
-### Operasi atomik di Redis (T1, `internal/repository/redis/session.go`)
+### Operasi atomik di Redis (T1, `internal/repository/redisstore/session.go`)
 
 | Operasi | Script Lua | Aturan |
 |---|---|---|
