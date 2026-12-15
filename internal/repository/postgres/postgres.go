@@ -5,6 +5,7 @@ package postgres
 import (
 	"context"
 	"errors"
+	"github.com/jackc/pgx/v5/pgconn"
 	"strings"
 
 	"gorm.io/gorm"
@@ -46,26 +47,39 @@ func likePattern(s string) string {
 }
 
 // orderBy builds ORDER BY from an allowlisted column plus id as a deterministic tie-breaker.
+// A prefixed column ("p.name") gets a prefixed tie-breaker ("p.id"), so it stays unambiguous in JOINs.
 func orderBy(s query.Sort) clause.OrderBy {
+	id := "id"
+	if table, _, ok := strings.Cut(s.Column, "."); ok {
+		id = table + ".id"
+	}
 	return clause.OrderBy{Columns: []clause.OrderByColumn{
 		{Column: clause.Column{Name: s.Column}, Desc: s.Desc},
-		{Column: clause.Column{Name: "id"}, Desc: s.Desc},
+		{Column: clause.Column{Name: id}, Desc: s.Desc},
 	}}
 }
 
 // mapError converts driver errors (translated by gorm's TranslateError) into entity errors.
 // onDelete tells whether a foreign key violation means "still referenced" or "invalid reference".
+// Raw/Exec statements are not translated by gorm, so the SQLSTATE codes are checked directly too.
 func mapError(err error, onDelete bool) error {
+	var pgErr *pgconn.PgError
+	pgCode := ""
+	if errors.As(err, &pgErr) {
+		pgCode = pgErr.Code
+	}
+	duplicate := errors.Is(err, gorm.ErrDuplicatedKey) || pgCode == "23505"
+	foreignKey := errors.Is(err, gorm.ErrForeignKeyViolated) || pgCode == "23503"
 	switch {
 	case err == nil:
 		return nil
 	case errors.Is(err, gorm.ErrRecordNotFound):
 		return entity.ErrNotFound
-	case errors.Is(err, gorm.ErrDuplicatedKey):
+	case duplicate:
 		return entity.ErrDuplicate
-	case errors.Is(err, gorm.ErrForeignKeyViolated) && onDelete:
+	case foreignKey && onDelete:
 		return entity.ErrReferenced
-	case errors.Is(err, gorm.ErrForeignKeyViolated):
+	case foreignKey:
 		return entity.ErrInvalidReference
 	default:
 		return err

@@ -55,8 +55,8 @@ func newServer(t *testing.T) http.Handler {
 		Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
 		DB:     db,
 		Verifier: tokenVerifier{
-			"writer": {UserID: 1, Permissions: []string{"category.read", "category.write"}},
-			"reader": {UserID: 2, Permissions: []string{"category.read"}},
+			"writer": {UserID: 1, Permissions: []string{"category.read", "category.write", "product.read", "product.write"}},
+			"reader": {UserID: 2, Permissions: []string{"category.read", "product.read"}},
 			"none":   {UserID: 3},
 		},
 	})
