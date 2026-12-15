@@ -17,7 +17,8 @@ Terakhir diperbarui: 2026-12-16.
 | TxManager | Verified | Claude | `TestTxManagerRollsBackAndJoins` (Postgres asli) |
 | Category (fitur referensi) | Verified | Claude | unit + integration repository + integration HTTP |
 | Health/readiness + graceful shutdown | Verified | Claude | curl `/healthz`, `/readyz`; log shutdown berurutan |
-| T1 Auth (register, login, logout, me, verifier, sesi Redis) | Planned | **User** | `docs/tasks/T1-auth.md` |
+| T1 Auth (register, login, logout, me, verifier, sesi Redis) | In progress: walkthrough siap, implementasi oleh user | **User** | `docs/tasks/T1-auth.md`, `T1-walkthrough.md`; test komponen 1–2 dan script Lua komponen 5 sudah divalidasi Claude di luar repo |
+| Helper test Redis (DB 15, hanya hapus `auth:*`) | Implemented | Claude | `internal/testutil/redis.go`; dipakai mulai komponen 5 |
 | T2 Product | Planned | **User** | `docs/tasks/T2-product.md` |
 | T3 Customer | Planned | **User** | `docs/tasks/T3-customer.md` |
 | T4 Inventory | Planned | **User** | `docs/tasks/T4-inventory.md` |
@@ -25,6 +26,7 @@ Terakhir diperbarui: 2026-12-16.
 | T6 Profile, User & Role management | Planned | User + Claude | `docs/tasks/T6-users-rbac.md` |
 | Bruno + Postman collection | Planned | Claude | setelah T1 (butuh login) |
 | OpenAPI | Planned | Claude | |
+| CI GitHub Actions | Implemented, belum pernah dijalankan (belum ada remote) | Claude | `.github/workflows/ci.yml` |
 | Rate limit login | Deferred (opsional di T1) | | |
 | Suppliers / purchase order | Deferred | | di luar cakupan inti |
 

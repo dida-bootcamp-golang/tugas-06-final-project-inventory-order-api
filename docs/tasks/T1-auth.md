@@ -1,5 +1,7 @@
 # T1: Auth dan sesi Redis
 
+Panduan langkah demi langkah ada di [T1-walkthrough.md](T1-walkthrough.md).
+
 Requirement: 7, 8, 9, 22. Desain keamanan lengkap ada di `docs/SECURITY.md`. Baca itu dulu.
 
 ## Endpoint
@@ -35,9 +37,10 @@ type UserRepository interface {
 }
 
 type SessionStore interface {
-    Save(ctx context.Context, s entity.Session, ttl time.Duration) error
-    Get(ctx context.Context, userID int64) (entity.Session, error)      // entity.ErrNotFound when missing
-    DeleteIfJTI(ctx context.Context, userID int64, jti string) error   // Lua compare-and-delete
+    // SaveIfNotOlder stores s with ttl unless the stored session has a higher SecurityVersion (R5).
+    SaveIfNotOlder(ctx context.Context, s entity.Session, ttl time.Duration) (saved bool, err error)
+    Get(ctx context.Context, userID int64) (entity.Session, error)            // entity.ErrNotFound when missing
+    DeleteIfJTI(ctx context.Context, userID int64, jti string) (bool, error) // Lua compare-and-delete
 }
 
 type PasswordHasher interface {
@@ -71,7 +74,8 @@ type Usecase interface {
    - Email tidak ada atau password salah → 401 `INVALID_CREDENTIALS` dengan pesan yang sama. Untuk email yang tidak ada, jalankan bcrypt dummy.
    - User nonaktif → 403 `ACCOUNT_DISABLED`.
    - Sukses → JWT + `SessionStore.Save` dengan TTL = `exp - now`.
-   - Lalu baca ulang `security_version`. Kalau berubah → `DeleteIfJTI` + 409 `LOGIN_RETRY`.
+   - Simpan sesi dengan `SaveIfNotOlder`. Jika `saved=false` → 409 `LOGIN_RETRY` (R5).
+   - Lalu baca ulang `security_version`. Kalau berubah → `DeleteIfJTI` + 409 `LOGIN_RETRY` (R4).
 3. Verify: ikuti 6 langkah di `docs/SECURITY.md`. Redis/DB error → `apperror.Unavailable` (503), **tidak pernah** dianggap lolos.
 4. Logout: `DeleteIfJTI(userID, principal.SessionID)`.
 5. Jangan pernah me-log token, password, hash, maupun isi sesi.
@@ -88,6 +92,8 @@ type Usecase interface {
 - [ ] TTL key Redis ≈ `expires_in` (toleransi beberapa detik).
 - [ ] Redis mati (`docker stop fp-inventory-redis`) → route terlindungi 503, bukan 200. Nyalakan lagi sesudahnya.
 - [ ] `UPDATE users SET security_version = security_version + 1` langsung di DB → token yang sedang aktif 401.
+- [ ] Race R1–R8 di `docs/SECURITY.md` punya test (R4/R5 di level usecase dengan fake repository, R2/R3/R5 di level Redis).
+- [ ] PostgreSQL tidak tersedia saat verify (fake `GetSecurityState` mengembalikan error) → 503.
 - [ ] Log aplikasi tidak mengandung token atau password (cek dengan grep setelah menjalankan test).
 
 ## Tips

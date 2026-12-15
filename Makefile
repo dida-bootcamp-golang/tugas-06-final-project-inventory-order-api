@@ -46,7 +46,9 @@ test: ## unit tests
 	go test -race -count=1 ./...
 
 test-integration: ## unit + integration tests against the *_test database
-	APP_TEST_POSTGRES_DSN='$(TEST_DSN)' go test -tags integration -race -count=1 -p 1 ./...
+	APP_TEST_POSTGRES_DSN='$(TEST_DSN)' \
+	APP_TEST_REDIS_ADDR=127.0.0.1:$(REDIS_PORT) APP_TEST_REDIS_PASSWORD='$(REDIS_PASSWORD)' APP_TEST_REDIS_DB=15 \
+	go test -tags integration -race -count=1 -p 1 ./...
 
 check: vet test-integration ## everything CI runs
 	@test -z "$$(gofmt -l .)" || (gofmt -l . && echo "run make fmt" && exit 1)

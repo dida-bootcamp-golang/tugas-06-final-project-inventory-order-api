@@ -5,9 +5,10 @@ Catatan jujur tentang siapa mengerjakan apa (tugas no. 24–25). Commit di repo 
 | Tanggal | Bagian | Penulis | Review | Catatan |
 |---|---|---|---|---|
 | 2026-12-15 | Discovery Stage A (`_planning/STAGE-A-DISCOVERY.md`, di luar repo) | Claude | User menyetujui D1–D13 | |
-| 2026-12-16 | Fondasi: config, infra Docker, migration, seeder, common, middleware, route, main | Claude | belum | sesuai D11 |
-| 2026-12-16 | Fitur referensi Category + test | Claude | belum | contoh pola untuk fitur lain |
+| 2026-12-16 | Fondasi: config, infra Docker, migration, seeder, common, middleware, route, main | Claude | disetujui user 2026-12-16 | sesuai D11 |
+| 2026-12-16 | Fitur referensi Category + test | Claude | disetujui user 2026-12-16 | contoh pola untuk fitur lain |
 | 2026-12-16 | Dokumentasi + task spec T1–T6 | Claude | belum | |
+| 2026-12-16 | Sinkronisasi dokumen, tabel race R1–R8, T1 walkthrough, helper test Redis | Claude | belum | |
 | | T1 Auth | User | Claude | |
 | | T2 Product | User | Claude | |
 | | T3 Customer | User | Claude | |

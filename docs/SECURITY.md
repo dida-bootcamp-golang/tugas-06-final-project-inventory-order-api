@@ -10,7 +10,8 @@ Tugas no. 7 meminta "simpan jwt di cache by id", jadi JWT lengkap disimpan di Re
 |---|---|
 | JWT | HS256, claims `sub` (user id), `jti` (UUIDv7), `iss`, `aud`, `iat`, `nbf`, `exp` (default 15 menit). Role dan permission **tidak** dimasukkan ke JWT |
 | Secret | `jwt.secret` base64, minimal 32 byte. Tidak ada fallback (`common/config/config.go` → `SecretBytes`) |
-| Key Redis | `auth:session:{user_id}`, berisi `{jti, token, security_version, roles, permissions, issued_at, expires_at}` |
+| Key Redis | `auth:session:{user_id}`, berisi `{jti, token, security_version, roles, permissions, issued_at, expires_at}`. Integration test memakai Redis DB 15 (`APP_TEST_REDIS_DB`) |
+| Kebocoran lewat serialisasi | Password hash dan token memakai tipe `entity.Secret`: JSON, `fmt`, dan slog mencetak `[REDACTED]`. `entity.Session` dan `entity.AuthUser` menolak di-marshal ke JSON |
 | TTL | `exp - now`, sehingga key hilang bersamaan dengan kedaluwarsa JWT |
 | Mode | satu sesi aktif per user. Login baru menimpa key, sehingga token lama ditolak karena `jti` berbeda |
 
@@ -34,9 +35,29 @@ Kenapa langkah 5 ada, padahal biayanya satu query PK per request: D9 mensyaratka
 | akun dinonaktifkan (T6) | `is_active = false`, versi +1 | DEL sesi |
 | ganti password (T6) | hash baru, versi +1 | DEL sesi; user harus login ulang |
 
-### Balapan login vs perubahan admin (T1)
+### Operasi atomik di Redis (T1, `internal/repository/redis/session.go`)
 
-Login membaca permission bersama versi `v`, lalu menulis sesi, lalu membaca ulang versi. Kalau versinya sudah bukan `v`, login menghapus sesinya sendiri (compare-and-delete) dan mengembalikan 409 `LOGIN_RETRY`. Kalaupun langkah ini gagal, langkah 5 tetap menolak sesi tersebut.
+| Operasi | Script Lua | Aturan |
+|---|---|---|
+| `SaveIfNotOlder` | GET → bandingkan `security_version` → SET PX | Sesi yang ada **tidak** ditimpa jika versinya lebih baru dari sesi yang mau disimpan. Versi yang sama → ditimpa (login baru menggantikan sesi lama) |
+| `DeleteIfJTI` | GET → bandingkan `jti` → DEL | Hanya menghapus sesi milik token itu sendiri |
+
+### Skenario race dan perilaku yang diharapkan
+
+| # | Skenario | Perilaku | Penjaga |
+|---|---|---|---|
+| R1 | Login kedua dengan versi sama | Sesi kedua menggantikan yang pertama; token pertama 401 `SESSION_REVOKED` | jti berbeda (verify langkah 4) |
+| R2 | Token lama logout setelah login baru | Token lama sudah 401 di middleware. Kalaupun lolos karena race, `DeleteIfJTI` tidak menghapus sesi baru | `DeleteIfJTI` |
+| R3 | Dua login bersamaan, versi sama | Tepat satu sesi tersimpan (yang menulis terakhir). Token lainnya 401. Keduanya sah dan tidak ada sesi yang tidak berhak | SET atomik + jti |
+| R4 | Admin menaikkan versi **saat** login berjalan (login sudah membaca versi lama `v`) | Login menyimpan sesi `v`, membaca ulang versi = `v+1`, menghapus sesinya sendiri (`DeleteIfJTI`), lalu 409 `LOGIN_RETRY`. Kalau penghapusan gagal, verify langkah 5 tetap menolak | re-check versi + verify langkah 5 |
+| R5 | Login basi (`v`) selesai setelah login baru (`v+1`) sudah menyimpan sesi | `SaveIfNotOlder` menolak menimpa, login basi 409 `LOGIN_RETRY`, sesi `v+1` tetap utuh | `SaveIfNotOlder` |
+| R6 | DEL sesi setelah perubahan admin gagal (Redis putus sesaat) | Sesi lama masih ada di Redis tetapi ditolak karena versinya berbeda dengan DB | verify langkah 5 |
+| R7 | Akun dinonaktifkan | Request berikutnya 401 walaupun sesi masih ada | verify langkah 5 (`is_active`) |
+| R8 | Pembersihan sesi basi oleh verify | Verify hanya boleh membersihkan dengan `DeleteIfJTI(jti token itu)`, sehingga tidak pernah menghapus sesi yang lebih baru | `DeleteIfJTI` |
+
+Trade-off yang tersisa:
+- Pada R4/R5, user mendapat 409 dan harus login ulang. Ini jarang terjadi dan aman.
+- Antara commit perubahan admin dan request berikutnya tidak ada jeda: pengecekan selalu ke DB. Tetapi request yang **sudah lewat middleware** sebelum commit tetap selesai dengan izin lama. Ini batas wajar untuk otorisasi per-request.
 
 ### Logout
 

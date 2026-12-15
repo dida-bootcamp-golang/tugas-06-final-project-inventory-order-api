@@ -17,8 +17,15 @@ jobs:
         ports: ["5432:5432"]
         options: >-
           --health-cmd "pg_isready -U ci" --health-interval 5s --health-timeout 3s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 3s --health-retries 10
     env:
       APP_TEST_POSTGRES_DSN: postgres://ci:ci@localhost:5432/inventory_order_test?sslmode=disable
+      APP_TEST_REDIS_ADDR: localhost:6379
+      APP_TEST_REDIS_DB: "15"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
