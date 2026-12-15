@@ -123,3 +123,19 @@ func (s *SessionStore) DeleteIfJTI(ctx context.Context, userID int64, jti string
 	}
 	return n == 1, nil
 }
+
+// Revoke deletes the sessions of the given users (after a password, status or role change).
+// It is a best-effort cleanup: the security_version check rejects those sessions even if this fails.
+func (s *SessionStore) Revoke(ctx context.Context, userIDs ...int64) error {
+	if len(userIDs) == 0 {
+		return nil
+	}
+	keys := make([]string, len(userIDs))
+	for i, id := range userIDs {
+		keys[i] = key(id)
+	}
+	if err := s.rdb.Del(ctx, keys...).Err(); err != nil {
+		return fmt.Errorf("session store: revoke: %w", err)
+	}
+	return nil
+}

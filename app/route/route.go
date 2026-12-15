@@ -15,6 +15,7 @@ import (
 	"inventory-order-api/common/config"
 	"inventory-order-api/common/handler/api"
 	"inventory-order-api/common/validator"
+	"inventory-order-api/internal/security"
 )
 
 type Dependency struct {
@@ -50,6 +51,11 @@ func New(dep Dependency) *gin.Engine {
 	registerHealth(r, dep)
 	if dep.Auth != nil {
 		registerAuth(r, dep)
+		hasher, err := security.NewPasswordHasher(dep.Config.Auth.BcryptCost)
+		if err != nil {
+			panic("route: " + err.Error()) // unreachable: NewAuth already accepted the same cost
+		}
+		registerUsers(r, dep, hasher)
 	}
 	registerMaster(r, dep)
 	registerInventory(r, dep)
