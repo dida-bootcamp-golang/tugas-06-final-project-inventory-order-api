@@ -84,4 +84,4 @@ Status: ✅ terimplementasi dan teruji, 🗓 direncanakan (lihat `docs/tasks/`).
 | 🗓 | `/api/sales/v1/orders` | order.* | T5 |
 | 🗓 | `/api/users/v1/profile`, `users`, `roles` | login; user.*, role.* | T6 |
 
-Saat ini route yang dilindungi mengembalikan 503 `SERVICE_UNAVAILABLE`, karena `main.go` masih memasang `middleware.NotConfiguredVerifier` sampai T1 selesai. Perilakunya fail closed, bukan bypass.
+Route yang dilindungi diverifikasi oleh auth usecase (`Verify`): JWT, sesi Redis, lalu `security_version` dan `is_active` di PostgreSQL. Redis atau PostgreSQL gagal → 503 (fail closed).

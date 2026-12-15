@@ -99,9 +99,3 @@ func TestRequirePermission(t *testing.T) {
 		t.Errorf("requires all permissions: %d", code)
 	}
 }
-
-func TestNotConfiguredVerifierIs503(t *testing.T) {
-	if code, meta := do(newEngine(NotConfiguredVerifier{}), "Bearer t"); code != 503 || meta != apperror.CodeUnavailable {
-		t.Fatalf("got %d %s", code, meta)
-	}
-}

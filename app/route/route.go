@@ -9,6 +9,7 @@ import (
 	"github.com/redis/go-redis/v9"
 	"gorm.io/gorm"
 
+	authUsecase "inventory-order-api/app/features/auth/usecase"
 	"inventory-order-api/app/middleware"
 	"inventory-order-api/common/apperror"
 	"inventory-order-api/common/config"
@@ -21,6 +22,7 @@ type Dependency struct {
 	Logger   *slog.Logger
 	DB       *gorm.DB
 	Redis    *redis.Client
+	Auth     authUsecase.Usecase // nil only in tests that exercise other features
 	Verifier middleware.SessionVerifier
 }
 
@@ -46,6 +48,9 @@ func New(dep Dependency) *gin.Engine {
 	})
 
 	registerHealth(r, dep)
+	if dep.Auth != nil {
+		registerAuth(r, dep)
+	}
 	registerMaster(r, dep)
 	return r
 }

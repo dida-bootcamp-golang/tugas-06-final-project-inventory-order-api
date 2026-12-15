@@ -11,7 +11,6 @@ import (
 	"strconv"
 	"syscall"
 
-	"inventory-order-api/app/middleware"
 	"inventory-order-api/app/route"
 	"inventory-order-api/common/config"
 	"inventory-order-api/common/logger"
@@ -105,13 +104,11 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 		log.Info("redis connection closed")
 	}()
 
-	engine := route.New(route.Dependency{
-		Config:   cfg,
-		Logger:   log,
-		DB:       db,
-		Redis:    rdb,
-		Verifier: middleware.NotConfiguredVerifier{}, // replaced by the auth feature
-	})
+	auth, err := route.NewAuth(cfg, db, rdb, log)
+	if err != nil {
+		return err
+	}
+	engine := route.New(route.Dependency{Config: cfg, Logger: log, DB: db, Redis: rdb, Auth: auth, Verifier: auth})
 
 	srv := &http.Server{
 		Addr:              ":" + strconv.Itoa(cfg.App.Port),

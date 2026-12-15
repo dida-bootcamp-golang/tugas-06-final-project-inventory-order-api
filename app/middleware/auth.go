@@ -2,7 +2,6 @@ package middleware
 
 import (
 	"context"
-	"errors"
 	"strings"
 
 	"github.com/gin-gonic/gin"
@@ -79,13 +78,4 @@ func bearerToken(header string) (string, bool) {
 		return "", false
 	}
 	return token, true
-}
-
-// NotConfiguredVerifier is wired until the auth feature exists: every protected route fails closed with 503.
-type NotConfiguredVerifier struct{}
-
-var errAuthNotConfigured = errors.New("session verifier not configured")
-
-func (NotConfiguredVerifier) Verify(context.Context, string) (entity.Principal, error) {
-	return entity.Principal{}, apperror.Unavailable(errAuthNotConfigured)
 }
