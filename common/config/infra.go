@@ -40,8 +40,14 @@ func OpenPostgres(ctx context.Context, cfg PostgresConfig, log *slog.Logger) (*g
 	return db, nil
 }
 
+// RedisOptions: ContextTimeoutEnabled makes go-redis honour context deadlines on socket reads/writes;
+// without it a hung Redis blocks for its own timeouts and retries, ignoring the caller's deadline.
+func RedisOptions(cfg RedisConfig) *redis.Options {
+	return &redis.Options{Addr: cfg.Addr, Password: cfg.Password, DB: cfg.DB, ContextTimeoutEnabled: true}
+}
+
 func OpenRedis(ctx context.Context, cfg RedisConfig) (*redis.Client, error) {
-	rdb := redis.NewClient(&redis.Options{Addr: cfg.Addr, Password: cfg.Password, DB: cfg.DB})
+	rdb := redis.NewClient(RedisOptions(cfg))
 	pingCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
 	if err := rdb.Ping(pingCtx).Err(); err != nil {
