@@ -11,4 +11,8 @@ var (
 	ErrDuplicate        = errors.New("duplicate record")
 	ErrReferenced       = errors.New("record is still referenced")
 	ErrInvalidReference = errors.New("referenced record does not exist")
+	// ErrInsufficientStock: a conditional stock update matched no row although the product exists.
+	ErrInsufficientStock = errors.New("insufficient stock")
+	// ErrOutOfRange: a numeric value does not fit its column (SQLSTATE 22003), e.g. stock overflow.
+	ErrOutOfRange = errors.New("numeric value out of range")
 )

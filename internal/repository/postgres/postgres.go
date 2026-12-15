@@ -77,6 +77,8 @@ func mapError(err error, onDelete bool) error {
 		return entity.ErrNotFound
 	case duplicate:
 		return entity.ErrDuplicate
+	case pgCode == "22003":
+		return entity.ErrOutOfRange
 	case foreignKey && onDelete:
 		return entity.ErrReferenced
 	case foreignKey:

@@ -52,5 +52,6 @@ func New(dep Dependency) *gin.Engine {
 		registerAuth(r, dep)
 	}
 	registerMaster(r, dep)
+	registerInventory(r, dep)
 	return r
 }
