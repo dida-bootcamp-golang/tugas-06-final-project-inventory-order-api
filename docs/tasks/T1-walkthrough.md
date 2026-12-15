@@ -1,5 +1,11 @@
 # T1 Walkthrough: Auth dan sesi Redis
 
+> **Status 2026-12-16:** komponen 1–3 sudah diimplementasikan saat pair-programming (lihat `CONTRIBUTION-LOG.md`). Kode sebenarnya ada di `internal/entity/{secret,user,session}.go` dan `internal/security/{password,jwt}.go`. Perbedaan dari draf di bawah:
+> - `Secret` juga mengimplementasikan `Format`, karena tanpa itu `%d` membocorkan isinya (dibuktikan dengan test), dan `MarshalText`.
+> - `NewPasswordHasher` menolak cost di luar 4–31, karena bcrypt diam-diam mengganti cost yang terlalu kecil dengan default.
+> - `NewTokenManager` mengembalikan error untuk secret < 32 byte, dan `Parse` juga memakai `WithStrictDecoding`.
+> - `api.Success` sekarang melakukan marshal sebelum menulis status. Sebelumnya Gin mengirim 200 dengan body kosong jika marshal gagal.
+
 Kerjakan dari bawah ke atas. Setiap komponen bisa di-test tanpa menunggu komponen sesudahnya.
 
 | # | Komponen | File | Test | Infra |
@@ -260,7 +266,7 @@ var (
 	ErrTokenInvalid = errors.New("token invalid")
 )
 
-func NewTokenManager(secret []byte, issuer, audience string, ttl time.Duration) *TokenManager
+func NewTokenManager(secret []byte, issuer, audience string, ttl time.Duration) (*TokenManager, error) // rejects secret < 32 bytes
 func (m *TokenManager) Issue(userID int64) (string, entity.TokenClaims, error)
 func (m *TokenManager) Parse(token string) (entity.TokenClaims, error) // only ErrTokenExpired or ErrTokenInvalid
 ```

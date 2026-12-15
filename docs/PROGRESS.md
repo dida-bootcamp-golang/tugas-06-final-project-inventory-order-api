@@ -17,7 +17,7 @@ Terakhir diperbarui: 2026-12-16.
 | TxManager | Verified | Claude | `TestTxManagerRollsBackAndJoins` (Postgres asli) |
 | Category (fitur referensi) | Verified | Claude | unit + integration repository + integration HTTP |
 | Health/readiness + graceful shutdown | Verified | Claude | curl `/healthz`, `/readyz`; log shutdown berurutan |
-| T1 Auth (register, login, logout, me, verifier, sesi Redis) | In progress: walkthrough siap, implementasi oleh user | **User** | `docs/tasks/T1-auth.md`, `T1-walkthrough.md`; test komponen 1–2 dan script Lua komponen 5 sudah divalidasi Claude di luar repo |
+| T1 Auth (register, login, logout, me, verifier, sesi Redis) | In progress: komponen 1–3 Tested (entity, hasher, JWT); komponen 4–8 belum | **User** | `docs/tasks/T1-auth.md`, `T1-walkthrough.md`; test komponen 1–2 dan script Lua komponen 5 sudah divalidasi Claude di luar repo |
 | Helper test Redis (DB 15, hanya hapus `auth:*`) | Implemented | Claude | `internal/testutil/redis.go`; dipakai mulai komponen 5 |
 | T2 Product | Planned | **User** | `docs/tasks/T2-product.md` |
 | T3 Customer | Planned | **User** | `docs/tasks/T3-customer.md` |
