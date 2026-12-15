@@ -21,7 +21,9 @@ func TestOrderAPI(t *testing.T) {
 	var cust struct{ ID int64 }
 	mustJSON(t, env.Data, &cust)
 	const base = "/api/sales/v1/orders"
-	body := func(items string) string { return fmt.Sprintf(`{"customer_id":%d,"notes":"kirim pagi","items":[%s]}`, cust.ID, items) }
+	body := func(items string) string {
+		return fmt.Sprintf(`{"customer_id":%d,"notes":"kirim pagi","items":[%s]}`, cust.ID, items)
+	}
 	item := fmt.Sprintf(`{"product_id":%d,"quantity":2}`, pid)
 
 	env = wantCode(t, s, "POST", base, sales, body(item), 201, "SUCCESS")
@@ -38,7 +40,7 @@ func TestOrderAPI(t *testing.T) {
 			}
 		}
 		StatusHistory []struct {
-			ToStatus  string `json:"to_status"`
+			ToStatus  string                `json:"to_status"`
 			ChangedBy struct{ Name string } `json:"changed_by"`
 		} `json:"status_history"`
 	}

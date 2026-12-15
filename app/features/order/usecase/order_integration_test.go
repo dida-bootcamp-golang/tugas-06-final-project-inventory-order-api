@@ -99,7 +99,9 @@ func (f fixture) order(items ...entity.OrderLineInput) entity.NewOrder {
 	return entity.NewOrder{CustomerID: f.customer, CreatedBy: f.user, Notes: "  test  ", Items: items}
 }
 
-func line(id, qty int64) entity.OrderLineInput { return entity.OrderLineInput{ProductID: id, Quantity: qty} }
+func line(id, qty int64) entity.OrderLineInput {
+	return entity.OrderLineInput{ProductID: id, Quantity: qty}
+}
 
 func wantCode(t *testing.T, err error, code string) *apperror.Error {
 	t.Helper()
