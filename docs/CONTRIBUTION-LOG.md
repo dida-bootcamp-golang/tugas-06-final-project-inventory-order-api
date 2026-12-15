@@ -1,0 +1,19 @@
+# Log Kontribusi
+
+Catatan jujur tentang siapa mengerjakan apa (tugas no. 24–25). Commit di repo memakai identitas Git pemilik project; tabel ini mencatat bagian yang disiapkan dengan bantuan AI (Claude) dan bagian yang ditulis sendiri.
+
+| Tanggal | Bagian | Penulis | Review | Catatan |
+|---|---|---|---|---|
+| 2026-12-15 | Discovery Stage A (`_planning/STAGE-A-DISCOVERY.md`, di luar repo) | Claude | User menyetujui D1–D13 | |
+| 2026-12-16 | Fondasi: config, infra Docker, migration, seeder, common, middleware, route, main | Claude | belum | sesuai D11 |
+| 2026-12-16 | Fitur referensi Category + test | Claude | belum | contoh pola untuk fitur lain |
+| 2026-12-16 | Dokumentasi + task spec T1–T6 | Claude | belum | |
+| | T1 Auth | User | Claude | |
+| | T2 Product | User | Claude | |
+| | T3 Customer | User | Claude | |
+| | T4 Inventory | User | Claude | |
+| | T5 Sales Order | User | Claude | |
+
+## Catatan review
+
+Hasil review setiap task user dicatat di sini: tanggal, temuan, dan apakah sudah diperbaiki.

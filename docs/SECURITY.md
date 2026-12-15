@@ -1,0 +1,88 @@
+# Keamanan
+
+Status: bagian yang ditandai **(T1)** atau **(T6)** baru berupa desain. Implementasinya ada di task `docs/tasks/T1-auth.md` dan `T6-users-rbac.md`.
+
+## Sesi: JWT + Redis (D2, D3)
+
+Tugas no. 7 meminta "simpan jwt di cache by id", jadi JWT lengkap disimpan di Redis.
+
+| Item | Desain |
+|---|---|
+| JWT | HS256, claims `sub` (user id), `jti` (UUIDv7), `iss`, `aud`, `iat`, `nbf`, `exp` (default 15 menit). Role dan permission **tidak** dimasukkan ke JWT |
+| Secret | `jwt.secret` base64, minimal 32 byte. Tidak ada fallback (`common/config/config.go` → `SecretBytes`) |
+| Key Redis | `auth:session:{user_id}`, berisi `{jti, token, security_version, roles, permissions, issued_at, expires_at}` |
+| TTL | `exp - now`, sehingga key hilang bersamaan dengan kedaluwarsa JWT |
+| Mode | satu sesi aktif per user. Login baru menimpa key, sehingga token lama ditolak karena `jti` berbeda |
+
+### Verifikasi per request (T1, `SessionVerifier.Verify`)
+
+1. Header harus `Bearer <token>`. Selain itu → 401. Sudah diimplementasikan di `app/middleware/auth.go` → `bearerToken`, termasuk test regresi B2.
+2. Parse JWT dengan `jwt.WithValidMethods(["HS256"])`, issuer, audience, dan `exp` wajib. Gagal → 401 (`TOKEN_EXPIRED` atau `UNAUTHORIZED`).
+3. `GET auth:session:{sub}`. Kalau key tidak ada → 401 `SESSION_REVOKED`. **Error Redis lain → 503. Tidak pernah di-bypass.**
+4. Bandingkan `jti` dan token secara constant-time (`crypto/subtle`). Kalau beda → 401 `SESSION_REVOKED`.
+5. `SELECT is_active, security_version FROM users WHERE id = ?`. Error DB → 503. User tidak ada, nonaktif, atau versi berbeda → 401 `SESSION_REVOKED`.
+6. Principal = user id, jti, roles, dan permissions dari sesi.
+
+Kenapa langkah 5 ada, padahal biayanya satu query PK per request: D9 mensyaratkan izin yang basi tidak boleh tetap berlaku setelah perubahan admin. Menghapus key Redis setelah commit DB bisa gagal (Redis putus sesaat) atau kalah balapan dengan login yang sedang berjalan. Dengan membandingkan `security_version` di DB, keputusan otorisasi selalu mengikuti data yang sudah commit, terlepas dari berhasil atau tidaknya penghapusan key.
+
+### Kapan `security_version` naik (dalam transaksi yang sama dengan perubahannya)
+
+| Kejadian | Query di transaksi | Setelah commit |
+|---|---|---|
+| role user diubah (T6) | `UPDATE users SET security_version = security_version + 1 WHERE id = ?` | `DEL auth:session:{id}` (best effort, kegagalan di-log) |
+| permission sebuah role diubah (T6) | `... WHERE id IN (SELECT user_id FROM user_roles WHERE role_id = ?)` | DEL sesi semua user terdampak |
+| akun dinonaktifkan (T6) | `is_active = false`, versi +1 | DEL sesi |
+| ganti password (T6) | hash baru, versi +1 | DEL sesi; user harus login ulang |
+
+### Balapan login vs perubahan admin (T1)
+
+Login membaca permission bersama versi `v`, lalu menulis sesi, lalu membaca ulang versi. Kalau versinya sudah bukan `v`, login menghapus sesinya sendiri (compare-and-delete) dan mengembalikan 409 `LOGIN_RETRY`. Kalaupun langkah ini gagal, langkah 5 tetap menolak sesi tersebut.
+
+### Logout
+
+Compare-and-delete dengan Lua: key hanya dihapus jika `jti` di sesi sama dengan `jti` token yang logout. Token lama tidak bisa mencabut sesi yang lebih baru.
+
+### Konsekuensi menyimpan JWT lengkap di Redis
+
+- Siapa pun yang bisa membaca Redis bisa memakai token yang masih aktif (maksimal 15 menit). Mitigasinya:
+  - Redis wajib memakai password (`requirepass`).
+  - Port hanya di-bind ke `127.0.0.1`.
+  - Tidak ada perintah atau log aplikasi yang mencetak nilai sesi.
+  - TTL pendek.
+- Alternatif yang lebih aman adalah menyimpan hash SHA-256 token saja (tidak dipakai, karena bunyi tugas meminta JWT disimpan).
+- `jti` dan `security_version` sudah cukup untuk verifikasi. Token disimpan untuk memenuhi tugas dan dibandingkan sebagai lapisan tambahan.
+
+## Password (T1)
+
+- bcrypt dengan cost dari config (10–14, default 12).
+- Panjang password 8–72 **byte**; bcrypt menolak input lebih dari 72 byte.
+- Hash tidak pernah ada di DTO, response, atau log. Log SQL memakai placeholder (`common/config/infra.go` → `ParamsFilter`).
+- Login gagal (email tidak ada atau password salah) → 401 dengan pesan yang sama. Untuk email yang tidak ada tetap dijalankan bcrypt dummy, supaya waktu responsnya setara.
+
+## Perbaikan terhadap boilerplate `micro_users@1c6e259`
+
+| # | Masalah | Status | Bukti |
+|---|---|---|---|
+| B1 | middleware hanya cek key Redis ada | Didesain (T1) | langkah 4–5 di atas |
+| B2 | `GetToken` panic untuk header pendek | **Diperbaiki + test** | `app/middleware/auth_test.go` → `TestMalformedAuthorizationHeaders` |
+| B3 | secret hardcoded, algoritma tidak dibatasi | Config **selesai** (`TestInvalidValues`); `WithValidMethods` (T1) | |
+| B4 | SQL injection di search/order | **Diperbaiki + test** untuk category | `TestCategorySearchSQLInjectionIsInert`, `TestInvalidValuesAreRejectedNotDefaulted` |
+| B5 | registrasi publik bisa memilih role | Didesain (T1): role diambil dari `roles.is_default`; field `role` ditolak oleh `DisallowUnknownFields` | `validator_test.go` → "unknown field (mass assignment)" |
+| B6 | user enumeration di login | Didesain (T1) | |
+| B7 | semua error → 401 | **Diperbaiki**: `apperror.Kind` → status | `TestRepositoryErrorsAreTranslated` |
+| B8 | `err.Error()` dikirim ke client | **Diperbaiki**: hanya `Code` + `Message` aman; cause hanya masuk log 5xx | `TestInternalErrorKeepsCauseForLogsOnly` |
+| B9 | tidak ada unique constraint | **Diperbaiki** di migration | |
+| B10 | TTL sesi ≠ exp JWT | Didesain (T1) | |
+| B11 | Redis tidak ditutup | **Diperbaiki** (`main.go` → `serve`) | log "redis connection closed" |
+| B12 | kredensial ter-commit | **Diperbaiki**: hanya template yang di-commit | `.gitignore`, step CI "no secrets committed" |
+| B13 | tanpa context, usecase memakai GORM | **Diperbaiki** | lihat `docs/ARCHITECTURE.md` |
+
+## Lain-lain yang sudah aktif
+
+- Field JSON yang tidak dikenal ditolak (mencegah mass assignment).
+- Body dibatasi 1 MiB (`http.max_body_bytes`).
+- `X-Request-ID` dari client hanya diterima jika cocok dengan `^[A-Za-z0-9._-]{1,64}$` (mencegah log injection).
+- Access log tidak mencatat header maupun body.
+- Panic → 500 dengan envelope standar; stack trace tidak dikirim ke client.
+- Postgres dan Redis hanya bisa diakses dari `127.0.0.1`.
+- Rate limit login (T1, opsional): counter Redis per email+IP, 5 kali gagal per 15 menit → 429.
