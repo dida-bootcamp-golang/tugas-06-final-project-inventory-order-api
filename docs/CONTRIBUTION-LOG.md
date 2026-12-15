@@ -13,7 +13,10 @@ Catatan jujur tentang siapa mengerjakan apa (tugas no. 24–25). Commit di repo 
 | 2026-12-16 | T1 komponen 1–3: entity auth + `Secret`, password hasher, JWT token manager + test | Claude (pair-programming) | user | user meminta pair-programming aktif; komponen ini adalah kontrak dan technical service |
 | 2026-12-16 | T1 komponen 5 (session store Redis) + test; perbaikan truncation bcrypt di `Compare` | Claude | | bug ditemukan oleh test usecase saat validasi |
 | 2026-12-16 | Scaffold + test perilaku komponen 4 dan 6 (kontrak, fake, 8 + 20 test) | Claude | | isi method tetap dikerjakan user |
-| | T1 komponen 4 (UserRepository) dan 6 (auth usecase: Register, Login, Logout, Verify) | User | Claude | inti bisnis auth |
+| 2026-12-16 | T1 komponen 4 (UserRepository) + 3 test regresi + 3 uji mutasi | Claude (contoh kerja) | user | user secara eksplisit meminta komponen ini sebagai worked example |
+| 2026-12-16 | Makefile: kredensial test tidak lagi di-echo ke log | Claude | | ditemukan saat menjalankan `make check` |
+| 2026-12-16 | T1 komponen 6: Register, Logout, Me (+ test Me saat DB gagal) | Claude (contoh kerja) | user | |
+| | T1 komponen 6: Login dan Verify | User | Claude | inti bisnis auth |
 | | T2 Product | User | Claude | |
 | | T3 Customer | User | Claude | |
 | | T4 Inventory | User | Claude | |
