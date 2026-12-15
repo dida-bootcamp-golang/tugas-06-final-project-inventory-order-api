@@ -76,7 +76,7 @@ Compare-and-delete dengan Lua: key hanya dihapus jika `jti` di sesi sama dengan 
 ## Password (T1)
 
 - bcrypt dengan cost dari config (10–14, default 12).
-- Panjang password 8–72 **byte**; bcrypt menolak input lebih dari 72 byte.
+- Panjang password 8–72 **byte** (aturan di usecase). Catatan: `bcrypt.CompareHashAndPassword` diam-diam **memotong** input di 72 byte, sehingga `PasswordHasher.Compare` menolak input lebih dari 72 byte secara eksplisit (tetap dengan perbandingan dummy supaya waktu respons tidak membedakan akun yang ada). Test regresi: `TestCompareRejectsInputLongerThanBcryptLimit`.
 - Hash tidak pernah ada di DTO, response, atau log. Log SQL memakai placeholder (`common/config/infra.go` → `ParamsFilter`).
 - Login gagal (email tidak ada atau password salah) → 401 dengan pesan yang sama. Untuk email yang tidak ada tetap dijalankan bcrypt dummy, supaya waktu responsnya setara.
 

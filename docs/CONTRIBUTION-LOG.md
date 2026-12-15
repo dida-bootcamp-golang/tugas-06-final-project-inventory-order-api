@@ -11,6 +11,8 @@ Catatan jujur tentang siapa mengerjakan apa (tugas no. 24–25). Commit di repo 
 | 2026-12-16 | Sinkronisasi dokumen, tabel race R1–R8, T1 walkthrough, helper test Redis | Claude | belum | |
 | 2026-12-16 | Perbaikan `api.Success` (marshal gagal → 500, sebelumnya 200 kosong) + test regresi | Claude | | ditemukan saat review komponen 1 |
 | 2026-12-16 | T1 komponen 1–3: entity auth + `Secret`, password hasher, JWT token manager + test | Claude (pair-programming) | user | user meminta pair-programming aktif; komponen ini adalah kontrak dan technical service |
+| 2026-12-16 | T1 komponen 5 (session store Redis) + test; perbaikan truncation bcrypt di `Compare` | Claude | | bug ditemukan oleh test usecase saat validasi |
+| 2026-12-16 | Scaffold + test perilaku komponen 4 dan 6 (kontrak, fake, 8 + 20 test) | Claude | | isi method tetap dikerjakan user |
 | | T1 komponen 4 (UserRepository) dan 6 (auth usecase: Register, Login, Logout, Verify) | User | Claude | inti bisnis auth |
 | | T2 Product | User | Claude | |
 | | T3 Customer | User | Claude | |
