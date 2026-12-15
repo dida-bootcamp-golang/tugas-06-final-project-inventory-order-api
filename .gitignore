@@ -1,0 +1,17 @@
+# local config and secrets
+environment/config.json
+environment/*.local.json
+.env
+.env.*
+!.env.example
+
+# build output
+/bin/
+/dist/
+*.zip
+coverage.out
+
+# editors / os
+.idea/
+.vscode/
+.DS_Store

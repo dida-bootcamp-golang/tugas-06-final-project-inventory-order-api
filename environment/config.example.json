@@ -1,0 +1,27 @@
+{
+  "app": { "name": "inventory-order-api", "env": "development", "port": 8090 },
+  "http": {
+    "read_header_timeout": "5s",
+    "read_timeout": "15s",
+    "write_timeout": "15s",
+    "idle_timeout": "60s",
+    "shutdown_timeout": "10s",
+    "max_body_bytes": 1048576
+  },
+  "postgres": {
+    "dsn": "postgres://inventory:CHANGE_ME@127.0.0.1:55432/inventory_order?sslmode=disable",
+    "max_open_conns": 20,
+    "max_idle_conns": 5,
+    "conn_max_lifetime": "30m",
+    "log_sql": false
+  },
+  "redis": { "addr": "127.0.0.1:56379", "password": "CHANGE_ME", "db": 0 },
+  "jwt": {
+    "secret": "CHANGE_ME: openssl rand -base64 32",
+    "issuer": "inventory-order-api",
+    "audience": "inventory-order-api",
+    "access_ttl": "15m"
+  },
+  "auth": { "bcrypt_cost": 12 },
+  "log": { "level": "info" }
+}
