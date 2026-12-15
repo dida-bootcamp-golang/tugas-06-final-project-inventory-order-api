@@ -45,7 +45,14 @@ func (h *PasswordHasher) Hash(password string) (string, error) {
 }
 
 // Compare reports whether password matches hash. A malformed hash is simply a mismatch.
+// bcrypt.CompareHashAndPassword silently truncates input to 72 bytes, so "72 bytes + anything"
+// would match; longer input is rejected here. The dummy compare keeps the timing of that path
+// similar to a real compare, so it does not reveal that the account exists.
 func (h *PasswordHasher) Compare(hash, password string) bool {
+	if len(password) > MaxPasswordBytes {
+		h.CompareDummy(password[:MaxPasswordBytes])
+		return false
+	}
 	return bcrypt.CompareHashAndPassword([]byte(hash), []byte(password)) == nil
 }
 

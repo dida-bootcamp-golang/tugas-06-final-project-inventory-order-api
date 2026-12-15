@@ -68,6 +68,28 @@ func TestPasswordLengthIsMeasuredInBytes(t *testing.T) {
 	}
 }
 
+// Regression: x/crypto's CompareHashAndPassword truncates to 72 bytes, so without the explicit
+// check a 73+ byte password sharing the first 72 bytes would be accepted.
+func TestCompareRejectsInputLongerThanBcryptLimit(t *testing.T) {
+	h := newHasher(t, bcrypt.MinCost)
+	base := strings.Repeat("a", 72)
+	hash, err := h.Hash(base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !h.Compare(hash, base) {
+		t.Fatal("exact 72-byte password rejected")
+	}
+	for _, longer := range []string{base + "a", base + "anything", base + "é"} {
+		if h.Compare(hash, longer) {
+			t.Errorf("%d-byte password matched a 72-byte hash (truncation)", len(longer))
+		}
+	}
+	if bcrypt.CompareHashAndPassword([]byte(hash), []byte(base+"x")) != nil {
+		t.Log("note: library no longer truncates; the explicit check is now redundant but harmless")
+	}
+}
+
 func TestCompareNeverPanicsOnBadHash(t *testing.T) {
 	h := newHasher(t, bcrypt.MinCost)
 	for _, bad := range []string{"", "not-a-hash", "$2a$10$short", "$2a$99$" + strings.Repeat("a", 53)} {
