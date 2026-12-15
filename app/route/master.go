@@ -5,6 +5,8 @@ import (
 
 	categoryHandler "inventory-order-api/app/features/category/handler"
 	categoryUsecase "inventory-order-api/app/features/category/usecase"
+	customerHandler "inventory-order-api/app/features/customer/handler"
+	customerUsecase "inventory-order-api/app/features/customer/usecase"
 	productHandler "inventory-order-api/app/features/product/handler"
 	productUsecase "inventory-order-api/app/features/product/usecase"
 	"inventory-order-api/app/middleware"
@@ -37,5 +39,17 @@ func registerMaster(r *gin.Engine, dep Dependency) {
 		products.POST("", write, product.Create)
 		products.PUT("/:id", write, product.Update)
 		products.DELETE("/:id", write, product.Delete)
+	}
+
+	customer := customerHandler.New(customerUsecase.New(repo.NewCustomerRepository(dep.DB), dep.Logger))
+	customers := r.Group("/api/master/v1/customers", middleware.Feature("customer"), auth)
+	{
+		read := middleware.RequirePermission("customer.read")
+		write := middleware.RequirePermission("customer.write")
+		customers.GET("", read, customer.List)
+		customers.GET("/:id", read, customer.Get)
+		customers.POST("", write, customer.Create)
+		customers.PUT("/:id", write, customer.Update)
+		customers.DELETE("/:id", middleware.RequirePermission("customer.delete"), customer.Delete)
 	}
 }

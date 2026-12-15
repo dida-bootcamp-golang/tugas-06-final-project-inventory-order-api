@@ -229,3 +229,10 @@ func TestAuthAPIFailsClosed(t *testing.T) {
 	// Recovery: the same token works again once both are reachable.
 	wantCode(t, healthy, "GET", "/api/auth/v1/me", token, "", 200, "SUCCESS")
 }
+
+func mustJSON(t *testing.T, raw []byte, v any) {
+	t.Helper()
+	if err := json.Unmarshal(raw, v); err != nil {
+		t.Fatal(err)
+	}
+}

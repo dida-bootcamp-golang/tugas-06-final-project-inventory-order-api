@@ -25,6 +25,9 @@ var once sync.Once
 // skuPattern matches the products.sku CHECK constraint: uppercase letters, digits and '-', 3–32 chars.
 var skuPattern = regexp.MustCompile(`^[A-Z0-9][A-Z0-9-]{2,31}$`)
 
+// phonePattern: digits with an optional leading '+', 8–20 characters (fits customers.phone VARCHAR(20)).
+var phonePattern = regexp.MustCompile(`^\+?[0-9]{8,19}$`)
+
 // Setup configures gin's validator once: json field names in errors, custom tags,
 // and rejection of unknown JSON fields (prevents silently ignored mass assignment like "role":"admin").
 func Setup() {
@@ -46,6 +49,9 @@ func Setup() {
 		}))
 		must(v.RegisterValidation("sku", func(fl validator.FieldLevel) bool {
 			return skuPattern.MatchString(fl.Field().String())
+		}))
+		must(v.RegisterValidation("phone", func(fl validator.FieldLevel) bool {
+			return phonePattern.MatchString(fl.Field().String())
 		}))
 	})
 }
@@ -111,6 +117,8 @@ func message(fe validator.FieldError) string {
 		return "is required"
 	case "notblank":
 		return "must not be blank"
+	case "phone":
+		return "must be 8-20 digits with an optional leading '+'"
 	case "sku":
 		return "must be 3-32 characters of A-Z, 0-9 or '-', starting with a letter or digit"
 	case "email":
