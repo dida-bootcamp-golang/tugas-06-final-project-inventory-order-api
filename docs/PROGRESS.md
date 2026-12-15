@@ -17,8 +17,8 @@ Terakhir diperbarui: 2026-12-16.
 | TxManager | Verified | Claude | `TestTxManagerRollsBackAndJoins` (Postgres asli) |
 | Category (fitur referensi) | Verified | Claude | unit + integration repository + integration HTTP |
 | Health/readiness + graceful shutdown | Verified | Claude | curl `/healthz`, `/readyz`; log shutdown berurutan |
-| T1 Auth (register, login, logout, me, verifier, sesi Redis) | In progress: komponen 1–3 dan 5 Tested (entity, hasher, JWT, session store Redis); komponen 4 dan 6 menunggu implementasi user (test merah sudah divalidasi dengan implementasi pembanding di luar repo); 7–8 belum | **User** | `docs/tasks/T1-auth.md`, `T1-walkthrough.md`; test komponen 1–2 dan script Lua komponen 5 sudah divalidasi Claude di luar repo |
-| Helper test Redis (DB 15, hanya hapus `auth:*`) | Implemented | Claude | `internal/testutil/redis.go`; dipakai mulai komponen 5 |
+| T1 Auth (register, login, logout, me, verifier, sesi Redis) | Verified | Komponen 1–5, 7–8 dan Register/Logout/Me: Claude; **Login dan Verify: User** (dipandu) | `docs/TESTING.md` (115 PASS, verify-auth 23/23, outage 15/15) |
+| Helper test Redis (DB 15, hanya hapus `auth:*`) | Verified | Claude | `internal/testutil/redis.go`; dipakai mulai komponen 5 |
 | T2 Product | Planned | **User** | `docs/tasks/T2-product.md` |
 | T3 Customer | Planned | **User** | `docs/tasks/T3-customer.md` |
 | T4 Inventory | Planned | **User** | `docs/tasks/T4-inventory.md` |
@@ -40,9 +40,9 @@ Terakhir diperbarui: 2026-12-16.
 | 4 | Folder route untuk grouping | Implemented | `app/route/` |
 | 5 | Grouping path, versi API, DI | Implemented | `app/route/master.go` |
 | 6 | Transaksi, min. 3 tabel berelasi | Planned (skema Verified) | migration 00004; T5 |
-| 7 | Login, JWT, simpan di cache by id | Planned | T1 |
-| 8 | Middleware session JWT + Redis | Partial: shell + test, verifier T1 | `app/middleware/auth.go` |
-| 9 | Registrasi tanpa middleware | Planned | T1 |
+| 7 | Login, JWT, simpan di cache by id | Verified | `app/features/auth/usecase/auth.go`, `internal/repository/redisstore`; kunci `auth:session:{user_id}` |
+| 8 | Middleware session JWT + Redis | Verified | `app/middleware/auth.go` + `usecase.Verify`; outage-check |
+| 9 | Registrasi tanpa middleware | Verified | `app/route/auth.go` |
 | 10 | CRUD master lewat middleware + role | Implemented untuk category (permission RBAC) | `app/route/master.go` |
 | 11 | Response JSON konsisten | Tested | `TestCategoryAPIRejectsBadInput` mengecek envelope di semua kasus error |
 | 12 | Validasi bisnis (custom/bind) | Tested | `common/validator` + tag `notblank`; aturan usecase |
@@ -55,7 +55,7 @@ Terakhir diperbarui: 2026-12-16.
 | 19 | Golang | Implemented | `go.mod` |
 | 20 | Gin | Implemented | |
 | 21 | PostgreSQL | Verified | |
-| 22 | Redis | Partial: koneksi + readyz Verified; sesi T1 | |
+| 22 | Redis | Verified | sesi + readyz + outage |
 | 23 | Migration + seed | Verified | |
 | 24 | Tidak full AI | In progress | `docs/CONTRIBUTION-LOG.md` |
 | 25 | Bisa menjelaskan | Planned | mock review setelah T5 |

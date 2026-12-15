@@ -16,7 +16,8 @@ Catatan jujur tentang siapa mengerjakan apa (tugas no. 24–25). Commit di repo 
 | 2026-12-16 | T1 komponen 4 (UserRepository) + 3 test regresi + 3 uji mutasi | Claude (contoh kerja) | user | user secara eksplisit meminta komponen ini sebagai worked example |
 | 2026-12-16 | Makefile: kredensial test tidak lagi di-echo ke log | Claude | | ditemukan saat menjalankan `make check` |
 | 2026-12-16 | T1 komponen 6: Register, Logout, Me (+ test Me saat DB gagal) | Claude (contoh kerja) | user | |
-| | T1 komponen 6: Login dan Verify | User | Claude | inti bisnis auth |
+| 2026-12-16 | T1 komponen 6: Login dan Verify | User (dipandu per blok oleh Claude) | Claude | user mengetik isi method berdasarkan potongan kode dan penjelasan Claude; commit `10e9326` |
+| 2026-12-16 | T1 komponen 7–8: DTO, handler, route, DI, test HTTP, script e2e/outage; perbaikan `ContextTimeoutEnabled` Redis | Claude | user | |
 | | T2 Product | User | Claude | |
 | | T3 Customer | User | Claude | |
 | | T4 Inventory | User | Claude | |

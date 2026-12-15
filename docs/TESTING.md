@@ -42,3 +42,21 @@ Cakupan test utama:
 - Category repository (Postgres): CRUD, unique case-insensitive, FK menolak delete, search + sort + pagination + halaman kosong, wildcard LIKE literal, payload SQL injection inert.
 - TxManager: rollback termasuk transaksi bersarang, commit.
 - HTTP Category (router asli + Postgres): alur lengkap, 17 kasus input buruk dengan status, kode, `meta.error`, `data:null`, dan `log_code == X-Request-ID`.
+
+### 2026-12-16: T1 Authentication (commit `bc69eca`)
+
+| Perintah | Exit | Hasil |
+|---|---|---|
+| `go test -race -count=1 -v ./app/features/auth/usecase/` | 0 | 20 test + 11 subtest PASS (R1–R8, login gagal identik, >72 byte, fail closed, log bersih) |
+| `make check` (vet + gofmt + `test-integration`) | 0 | 12 paket `ok`; output tidak lagi memuat kredensial (0 kemunculan) |
+| `go test -tags integration -race -count=1 -p 1 -v ./...` | 0 | **115 PASS, 0 FAIL**, 0 data race (termasuk subtest) |
+| `scripts/verify-auth.sh` (binary asli, DB `_test`, Redis DB 15, port 8091) | 0 | **23 passed, 0 failed** |
+| `scripts/outage-check.sh` (stop/start `fp-inventory-redis` lalu `fp-inventory-postgres`) | 0 | **15 passed, 0 failed**; kedua kontainer kembali `healthy` |
+
+`verify-auth.sh` membuktikan: health/readyz, register (email dinormalisasi, hanya role `viewer`, tanpa field password), duplikat 409, mass assignment 400, login salah dan email tak dikenal sama-sama 401 `INVALID_CREDENTIALS`, login 200, PTTL sesi Redis 899036 ms (≈15 menit), `/me` dengan/tanpa token, viewer boleh baca category tapi 403 saat membuat, login kedua mencabut token pertama (`SESSION_REVOKED`), kenaikan `security_version` setelah perubahan role mencabut sesi, login ulang membawa role baru, logout menghapus kunci sesi, log server tidak memuat password/token/kredensial DB/Redis.
+
+`outage-check.sh` membuktikan: Redis mati → `/readyz`, `/me`, route category, dan login semuanya 503; Redis pulih → token yang sama berlaku lagi (AOF menyimpan sesi). Postgres mati → `/readyz`, `/me`, login 503; pulih → token yang sama berlaku lagi.
+
+Data development tidak tersentuh: setelah semua script, `inventory_order` tetap 4 users / 10 products / 9 stock_movements, Redis DB 0 kosong.
+
+**Perbaikan yang ditemukan saat verifikasi:** go-redis mengabaikan deadline context pada baca/tulis socket kecuali `ContextTimeoutEnabled: true`. Tanpa itu, `DeleteIfJTI` dengan deadline 200 ms terhadap server yang diam baru kembali setelah ±5,6 s. Sekarang `config.RedisOptions` mengaktifkannya; `TestDeleteRespectsContextDeadline` gagal tanpa perbaikan dan lulus dengan perbaikan.
