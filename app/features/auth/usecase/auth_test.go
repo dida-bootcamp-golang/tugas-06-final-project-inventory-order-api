@@ -437,6 +437,10 @@ func TestMe(t *testing.T) {
 	}
 	_, err = e.uc.Me(ctx, entity.Principal{UserID: 999})
 	wantErr(t, err, "SESSION_REVOKED", 401)
+
+	e.users.findErr = errInfra // a database outage is not a revoked session
+	_, err = e.uc.Me(ctx, entity.Principal{UserID: u.ID})
+	wantErr(t, err, apperror.CodeUnavailable, 503)
 }
 
 // ---------- Logging ----------

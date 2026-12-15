@@ -94,6 +94,9 @@ func (f *fakeUsers) FindAuthByEmail(_ context.Context, email string) (entity.Aut
 func (f *fakeUsers) FindByID(_ context.Context, id int64) (entity.User, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if f.findErr != nil {
+		return entity.User{}, f.findErr
+	}
 	for _, u := range f.byEmail {
 		if u.ID == id {
 			return u.User, nil
