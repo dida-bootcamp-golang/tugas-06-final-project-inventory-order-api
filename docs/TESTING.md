@@ -68,7 +68,7 @@ Data development tidak tersentuh: setelah semua script, `inventory_order` tetap 
 | `make check` | 0 | 16 paket `ok`; 0 kemunculan kredensial di output |
 | `go test -tags integration -race -count=1 -p 1 -v ./...` | 0 | **151 PASS, 0 FAIL**, 0 data race (termasuk subtest) |
 | `scripts/verify-auth.sh` | 0 | 23 passed, 0 failed |
-| `scripts/outage-check.sh` (dijalankan setelah T1, sebelum T2–T6) | 0 | 15 passed, 0 failed; **belum diulang setelah T2–T6** |
+| `scripts/outage-check.sh` (diulang pada kode akhir) | 0 | 15 passed, 0 failed; kedua kontainer kembali `healthy` |
 | `scripts/run-collections.sh` | 0 | Postman (newman): 54 request, 54 assertion, 0 gagal. Bruno CLI: 54 request, 54 test, 0 gagal |
 | Migration di DB sementara `inventory_order_verify` | 0 | up → 12 tabel; 4× down → 0 tabel; up lagi → 12 tabel; DB dihapus setelahnya |
 | `seed` 2× di DB sementara | 0 | jumlah baris identik (4 user / 4 role / 17 permission / 34 role_permission / 3 kategori / 10 produk / 3 customer / 9 movement); 0 hash non-bcrypt |
