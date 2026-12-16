@@ -77,9 +77,9 @@ WHERE u.email = 'sales@inventory.test' ORDER BY p.code;
 SELECT email, left(password_hash, 7) AS prefix, security_version FROM users;
 ```
 
-Constraint yang bisa ditunjukkan (`\d order_items`): `CHECK (subtotal = quantity * unit_price)`, FK `ON DELETE RESTRICT`, unique `lower(sku)`.
+Constraint yang bisa ditunjukkan: `\d order_items` → `CHECK (subtotal = quantity * unit_price)`, FK `ON DELETE RESTRICT`; `\d products` → `UNIQUE (sku)` (SKU selalu huruf besar karena validator `sku`); `\d customers` → unique index parsial `customers_email_key ... WHERE email IS NOT NULL` (banyak customer boleh tanpa email; email di-lowercase di usecase sebelum disimpan); `\d stock_movements` → `CHECK (stock_after >= 0)`.
 
-Sesi Redis: `docker exec -it fp-inventory-redis redis-cli -a <password> --no-auth-warning` → `KEYS auth:session:*`, `TTL auth:session:1`.
+Sesi Redis: `docker exec -it fp-inventory-redis redis-cli`, lalu ketik `AUTH <password dari .env>` di prompt (jangan pakai `-a`, karena password akan tersimpan di history shell) → `SCAN 0 MATCH auth:session:*`, `TTL auth:session:1`.
 
 ## Langkah 5: Operasional
 
@@ -87,7 +87,7 @@ Sesi Redis: `docker exec -it fp-inventory-redis redis-cli -a <password> --no-aut
 - Seed idempotent: `make seed` dua kali, jumlah baris tidak berubah.
 - Test: `make check` (gofmt + vet + semua test, butuh Docker). Test berjalan di database `*_test` dan Redis DB 15, sehingga data dev aman.
 - Ketahanan: `scripts/outage-check.sh` mematikan Redis lalu Postgres → API menjawab 503 (fail closed), lalu pulih.
-- Shutdown: Ctrl+C → log "shutdown signal received" → "http server stopped" → Redis dan Postgres ditutup.
+- Shutdown: Ctrl+C → log "shutdown signal received" → "http server stopped" → Redis dan Postgres ditutup. Bukti otomatis: `TestGracefulShutdownDrainsInFlightRequest` di `main_shutdown_integration_test.go` menahan request `/readyz` di dalam handler, memulai shutdown, memastikan listener tertutup dan koneksi baru ditolak, lalu request itu tetap selesai 200 dengan Postgres + Redis `ok`, dan baru setelah itu Redis lalu Postgres ditutup.
 
 ## Pertanyaan yang mungkin diajukan mentor
 
@@ -104,6 +104,7 @@ Sesi Redis: `docker exec -it fp-inventory-redis redis-cli -a <password> --no-aut
 | Bedanya entity, model, DTO? | DTO = bentuk JSON (handler); entity = tipe domain (usecase); model = struct GORM (repository). Mapping model → entity di repository. |
 | Kenapa interface didefinisikan di usecase? | Usecase menentukan kebutuhannya; repository hanya memenuhinya. Memudahkan fake di test. |
 | Bagaimana mencegah SQL injection di sort? | `sort_by` dicocokkan ke allowlist; nilai lain → 400. Nilai filter selalu lewat parameter `?`. |
+| Kalau server dimatikan saat ada request berjalan? | `srv.Shutdown` menutup listener lalu menunggu request selesai (maks. `http.shutdown_timeout`, default 10 s); DB/Redis ditutup lewat `defer` setelahnya. Ada test-nya. |
 | Bagaimana mencegah admin terakhir hilang? | Transaksi mengunci role admin, menerapkan perubahan, lalu menghitung admin aktif; 0 → rollback. Dua admin saling mencopot bersamaan → hanya satu berhasil. |
 | Berapa banyak kode ditulis AI? | Jawab jujur sesuai `CONTRIBUTION-LOG.md`. |
 

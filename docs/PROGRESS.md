@@ -6,11 +6,11 @@ Terakhir diperbarui: 2026-12-16 (akhir eksekusi otonom).
 
 ## Checkpoint (dipakai untuk melanjutkan sesi)
 
-- **Milestone sekarang:** teknis selesai (T1–T6, koleksi API, verifikasi, dokumentasi). Menunggu review pemilik project.
-- **Selesai:** T1 Verified; T2–T6 Verified (151 PASS, 0 FAIL, 0 race); Bruno + Postman 54/54; OpenAPI 40 operasi = 40 route; migration up/down/up dan seed idempotent di DB sementara; rotasi password dev Postgres + Redis.
-- **Backup terakhir:** `~/Backups/inventory-order-api-20261216-070554.bundle` (36 commit, terverifikasi + clone uji). Kandidat ZIP: `final-project-inventory-order-api.zip` (dari `make zip`, belum di-upload).
-- **Blocker teknis:** tidak ada.
-- **Belum (butuh pemilik project):** review kode T2–T6 (`docs/OWNER-REVIEW.md`), latihan penjelasan (`docs/MENTOR-GUIDE.md`), konsultasi mentor, upload ZIP ke LMS.
+- **Milestone sekarang:** handover selesai. Teknis selesai; menunggu review dan kontribusi pemilik project.
+- **Selesai:** T1–T6 Verified; integration **152 PASS, 0 FAIL, 0 race**; `make check` exit 0; Bruno + Postman 54/54 (runner terbukti mendeteksi kegagalan); OpenAPI 40 = 40 route; graceful shutdown terbukti (`TestGracefulShutdownDrainsInFlightRequest`); rotasi password Postgres + Redis terverifikasi dari host (password lama ditolak).
+- **Backup terakhir dan ZIP:** lihat laporan handover (bundle terbaru di `~/Backups/`, ZIP `final-project-inventory-order-api.zip` di root repo, tidak ter-commit).
+- **Blocker teknis:** tidak ada. Keterbatasan: rate limit login belum ada (opsional, tugas B1); CI belum pernah dijalankan.
+- **Belum (butuh pemilik project):** checklist dan tugas di `docs/OWNER-REVIEW.md`, latihan `docs/MENTOR-GUIDE.md`, konsultasi mentor, upload ZIP. Requirement 24–26 tetap pending.
 
 ## Fitur
 
@@ -19,7 +19,7 @@ Terakhir diperbarui: 2026-12-16 (akhir eksekusi otonom).
 | Config, infra Docker, migration, seeder | Verified | Claude | `TESTING.md`: up/down/up dan seed 2× di DB sementara |
 | Fondasi common + middleware + TxManager | Verified | Claude | unit + integration test |
 | Category (fitur referensi) | Verified | Claude | repository + HTTP integration |
-| Health/readiness + graceful shutdown | Verified | Claude | curl + SIGTERM (drain request in-flight belum dibuktikan) |
+| Health/readiness + graceful shutdown | Verified | Claude | curl + SIGTERM; drain request in-flight dibuktikan `TestGracefulShutdownDrainsInFlightRequest` |
 | T1 Auth | Verified | Login + Verify: **User** (dipandu); sisanya Claude | verify-auth 23/23, outage 15/15 |
 | T2 Product | Verified | **Claude (otonom)** | `product_integration_test.go`, `product_api_integration_test.go`, koleksi |
 | T3 Customer | Verified | **Claude (otonom)** | `customer_integration_test.go`, `customer_api_integration_test.go`, koleksi |

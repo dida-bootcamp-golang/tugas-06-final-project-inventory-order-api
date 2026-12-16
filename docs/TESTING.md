@@ -77,7 +77,7 @@ Data development tidak tersentuh: setelah semua script, `inventory_order` tetap 
 Yang **belum** dibuktikan: request yang sedang berjalan saat shutdown benar-benar diselesaikan (percobaan kami mengirim request setelah listener ditutup, jadi hasilnya tidak berarti). CI GitHub Actions belum pernah dijalankan (tidak ada remote).
 
 Test penting per fitur:
-- Product/Customer: CRUD, SKU/email unik case-insensitive, kategori tidak ada → 422, delete yang masih dipakai → 409, filter + sort + pagination, `is_active=false` saat create tersimpan.
+- Product/Customer: CRUD, SKU unik (validator memaksa huruf besar) dan email customer unik (di-lowercase di usecase; di DB unique index parsial pada `email`, bukan `lower(email)`), kategori tidak ada → 422, delete yang masih dipakai → 409, filter + sort + pagination, `is_active=false` saat create tersimpan.
 - Inventory: `TestConcurrentStockOutNeverOversells` (20 stock-out paralel), `TestConcurrentAdjustmentsStayConsistent` (ledger kontinu: `stock_before` = `stock_after` sebelumnya), `TestStockOverflowIsRejected`, `TestStockOutBeyondStockChangesNothing`.
 - Order: `TestCreateOrderFailureAfterPartialWritesRollsBack` (test double gagal pada `InsertMovement` kedua → order, item, histori, stok, ledger semuanya kembali), `TestConcurrentOrdersForLastUnit`, `TestConcurrentOrdersOppositeItemOrderNoDeadlock`, `TestCancelRestoresStockOnce`, `TestConcurrentTransitionsOnlyOneWins`, `TestCompleteThenCancelIsRejected`. Tidak ada endpoint "gagal buatan" di API; kegagalan disimulasikan hanya di test.
 - User/RBAC: ganti password → token lama 401 dan password lama 401; cabut permission role sales → **semua** user sales 401, login ulang tanpa permission itu; ganti role → token 401; nonaktif → login 403; admin terakhir (sekuensial lewat HTTP dan 25 putaran paralel di usecase); Redis `DEL` gagal → token lama tetap ditolak (3 kasus).
@@ -92,3 +92,32 @@ Uji mutasi (di git worktree sementara, kode utama tidak disentuh):
 | tanpa kunci role admin | awalnya **lolos** (race HTTP terlalu sempit); setelah ditambah `TestLastAdminUnderConcurrency` → tertangkap |
 | ubah permission role tanpa menaikkan `security_version` | awalnya **lolos** (DEL Redis menutupi); setelah ditambah kasus "role permissions replaced" dengan Redis gagal → tertangkap |
 | ekspektasi status Bruno diubah ke 418 | `run-collections.sh` exit 1 (53/54), menyebut file yang gagal |
+
+### 2026-12-16: Stabilisasi akhir (graceful shutdown + verifikasi ulang)
+
+`serve` dipecah: `serve` membuka listener, `serveOn` menjalankan server di listener itu (perilaku produksi sama). Tidak ada endpoint baru; test membungkus handler asli dengan penahan request khusus test.
+
+`TestGracefulShutdownDrainsInFlightRequest` (`main_shutdown_integration_test.go`, Postgres `_test` + Redis DB 15, sinkronisasi dengan channel, tanpa sleep):
+1. menunggu log "http server listening";
+2. request `GET /readyz` masuk ke handler lalu ditahan (`entered`);
+3. context dibatalkan (setara SIGTERM) → listener tertutup (dideteksi lewat wrapper `Close`) → `net.Dial` baru ditolak → `serveOn` belum kembali;
+4. request dilepas → 200 dengan `postgres: ok, redis: ok` (koneksi infrastruktur masih hidup selama drain);
+5. `serveOn` kembali `nil`; urutan log: shutdown signal → access log `/readyz` → http server stopped → redis connection closed → postgres connection closed.
+
+| Cek | Exit | Hasil |
+|---|---|---|
+| test di atas, `-race -count=10` lalu `-count=5` | 0 | stabil |
+| mutasi: `srv.Close()` sebelum `Shutdown` | 1 | "serveOn returned while a request was still in flight" |
+| mutasi: Redis ditutup sebelum shutdown | 1 | request in-flight mendapat 503 |
+| `make check` | 0 | 17 paket `ok`, 0 baris FAIL |
+| integration penuh `-race -p 1 -v ./...` | 0 | **152 PASS, 0 FAIL, 0 race** |
+| `scripts/verify-auth.sh` / `scripts/outage-check.sh` | 0 / 0 | 23/23, 15/15 |
+| `scripts/run-collections.sh` | 0 | Postman 54 request / 54 assertion, 0 gagal; Bruno 54 request / 54 test lulus |
+| runner mendeteksi kegagalan (worktree, ekspektasi diubah ke 418) | 1 / 1 | Postman: `AssertionError`; Bruno: 53/54 |
+| OpenAPI vs route Gin | – | 40 = 40, tidak ada selisih; generator dijalankan ulang tanpa perubahan |
+| rekonsiliasi ledger DB `_test` setelah koleksi | – | 0 produk selisih, 0 putus rantai `stock_before`/`stock_after` |
+| kredensial di semua output perintah | – | 0 kemunculan (password Postgres, Redis, JWT secret) |
+
+Catatan: percobaan pertama test ini gagal di suite penuh karena startup (dua hash bcrypt cost 12 di bawah `-race`) melebihi timeout client 15 s. Test diperbaiki agar menunggu event "listening" dan memakai `APP_AUTH_BCRYPT_COST=10`; kode produksi tidak diubah untuk itu. Perbaikan kecil lain: pool Postgres pada subcommand `seed` kini ditutup.
+
+GitHub Actions **belum pernah dijalankan** (tidak ada remote).
