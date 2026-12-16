@@ -106,4 +106,11 @@ Compare-and-delete dengan Lua: key hanya dihapus jika `jti` di sesi sama dengan 
 - Access log tidak mencatat header maupun body.
 - Panic → 500 dengan envelope standar; stack trace tidak dikirim ke client.
 - Postgres dan Redis hanya bisa diakses dari `127.0.0.1`.
-- Rate limit login (T1, opsional): counter Redis per email+IP, 5 kali gagal per 15 menit → 429.
+- **Belum ada rate limit login** (opsional di T1, sengaja ditunda). Brute force hanya diperlambat oleh biaya bcrypt. Rencana jika dibutuhkan: counter Redis per email+IP, 5 kali gagal per 15 menit → 429.
+
+## User dan role management (T6)
+
+- Admin terakhir: setiap perubahan yang bisa mengurangi admin aktif (ganti role, nonaktifkan) berjalan dalam transaksi yang lebih dulu mengunci baris role `admin` (`SELECT … FOR UPDATE`), lalu menghitung admin aktif setelah perubahan; jika 0 → rollback, 422 `LAST_ADMIN`. Kunci ini membuat dua admin yang saling mencopot berjalan bergantian, sehingga hanya satu yang berhasil (`TestLastAdminUnderConcurrency`, 25 putaran).
+- Admin tidak bisa menonaktifkan dirinya sendiri (`CANNOT_DEACTIVATE_SELF`), dan permission role `admin` tidak bisa diubah lewat API (`ADMIN_ROLE_LOCKED`).
+- Kode role/permission yang tidak dikenal ditolak seluruhnya (`UNKNOWN_CODE`), tidak diabaikan diam-diam.
+- Jika `DEL` sesi Redis gagal setelah commit, token lama tetap ditolak karena `security_version` di sesi berbeda dengan di PostgreSQL (`TestRevocationHoldsWhenRedisDeleteFails`, 3 kasus).

@@ -46,6 +46,29 @@ Dibuat oleh `make seed`. Hanya untuk development; seeder menolak jalan jika `app
 | `make check` | gofmt + vet + semua test (sama dengan CI) |
 | `make migrate-status` / `migrate-down` | status / rollback migration |
 | `make zip` | arsip submission dari commit terakhir |
+| `scripts/verify-auth.sh` | e2e auth dengan binary asli (port 8091, DB `*_test`, Redis DB 15) |
+| `scripts/outage-check.sh` | matikan/nyalakan Redis lalu Postgres, cek API fail closed (503) |
+| `scripts/run-collections.sh` | jalankan koleksi Postman (newman) dan Bruno end-to-end; butuh Node.js |
+| `python3 scripts/gen-api.py` | buat ulang `api/openapi.json`, `api/postman/`, `api/bruno/` |
+
+## Mencoba API
+
+- **Bruno:** buka folder `api/bruno`, pilih environment `local`, isi secret `adminPassword` (`DevOnly#2026`), lalu jalankan foldernya berurutan.
+- **Postman:** import `api/postman/collection.json` dan `api/postman/local.environment.json`, isi `adminPassword`.
+- **OpenAPI:** `api/openapi.json` (bisa dibuka di Swagger Editor atau ekstensi IDE).
+
+Token dan id hasil request disimpan otomatis untuk request berikutnya.
+
+## Troubleshooting
+
+| Gejala | Penyebab / solusi |
+|---|---|
+| `config: jwt.secret is required` | `environment/config.json` belum dibuat atau `jwt.secret` kosong; isi dengan `openssl rand -base64 32` |
+| `/readyz` 503 | container belum sehat: `docker compose ps`, lalu `make infra-up` |
+| semua route terproteksi 503 | Redis atau Postgres mati (fail closed, disengaja) |
+| 401 `SESSION_REVOKED` | sudah login di tempat lain, logout, ganti password, atau role/permission diubah: login ulang |
+| `make test-integration` gagal konek | infra belum jalan, atau `.env` tidak berisi password yang sama dengan container |
+| port 55432/56379 sudah dipakai | ubah `POSTGRES_PORT`/`REDIS_PORT` di `.env` dan DSN di `config.json` |
 
 ## Struktur
 
@@ -74,4 +97,6 @@ Penjelasan lengkap ada di [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 - [docs/PROGRESS.md](docs/PROGRESS.md): status fitur dan traceability 27 requirement
 - [docs/TESTING.md](docs/TESTING.md): cara dan hasil test
 - [docs/tasks/](docs/tasks/): spesifikasi task implementasi
-- [docs/CONTRIBUTION-LOG.md](docs/CONTRIBUTION-LOG.md): siapa mengerjakan apa
+- [docs/CONTRIBUTION-LOG.md](docs/CONTRIBUTION-LOG.md): siapa mengerjakan apa (termasuk porsi AI)
+- [docs/MENTOR-GUIDE.md](docs/MENTOR-GUIDE.md): skenario demo, SQL, dan pertanyaan mentor
+- [docs/OWNER-REVIEW.md](docs/OWNER-REVIEW.md): checklist review kode sebelum submit

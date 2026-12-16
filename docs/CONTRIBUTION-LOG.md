@@ -18,10 +18,20 @@ Catatan jujur tentang siapa mengerjakan apa (tugas no. 24–25). Commit di repo 
 | 2026-12-16 | T1 komponen 6: Register, Logout, Me (+ test Me saat DB gagal) | Claude (contoh kerja) | user | |
 | 2026-12-16 | T1 komponen 6: Login dan Verify | User (dipandu per blok oleh Claude) | Claude | user mengetik isi method berdasarkan potongan kode dan penjelasan Claude; commit `10e9326` |
 | 2026-12-16 | T1 komponen 7–8: DTO, handler, route, DI, test HTTP, script e2e/outage; perbaikan `ContextTimeoutEnabled` Redis | Claude | user | |
-| | T2 Product | User | Claude | |
-| | T3 Customer | User | Claude | |
-| | T4 Inventory | User | Claude | |
-| | T5 Sales Order | User | Claude | |
+| 2026-12-16 | T2 Product (entity, repository, usecase, DTO, handler, route, test) | **Claude, otonom** | **belum direview user** | user meminta eksekusi otonom saat sedang bekerja; rencana awal (T2–T5 ditulis user) tidak terlaksana |
+| 2026-12-16 | T3 Customer | **Claude, otonom** | **belum** | |
+| 2026-12-16 | T4 Inventory (ledger, concurrency) | **Claude, otonom** | **belum** | |
+| 2026-12-16 | T5 Sales Order (transaksi create/complete/cancel + test rollback/concurrency) | **Claude, otonom** | **belum** | bagian paling penting untuk dijelaskan ke mentor |
+| 2026-12-16 | T6 Profile, User, Role management + test | **Claude, otonom** | **belum** | |
+| 2026-12-16 | Rotasi password dev Postgres + Redis | Claude | disetujui user sebelumnya | JWT secret tidak dirotasi |
+| 2026-12-16 | OpenAPI, Bruno, Postman (generator `scripts/gen-api.py`), `scripts/run-collections.sh` | **Claude, otonom** | **belum** | |
+| 2026-12-16 | Verifikasi penuh, dokumentasi, panduan mentor, checklist review | **Claude, otonom** | **belum** | |
+
+## Ringkasan jujur (per 2026-12-16)
+
+Bagian yang **diketik sendiri oleh user**: method `Login` dan `Verify` di `app/features/auth/usecase/` (dipandu per blok), termasuk keputusan timeout 2 detik pada `discardSession`. Selain itu, user menyetujui desain (D1–D13), mengarahkan prioritas, dan menjalankan test sendiri untuk Login/Verify.
+
+Hampir semua kode lain, termasuk seluruh T2–T6, **ditulis oleh AI**. Requirement no. 24 ("tidak full AI") karena itu **berisiko**. Rekomendasi sebelum submit: user membaca dan memahami kode T5 dan T6 (lihat `docs/OWNER-REVIEW.md`), mengubah atau menulis ulang bagian yang ingin dijadikan karya sendiri, mencatat perubahan itu di tabel ini, dan berkonsultasi dengan mentor tentang porsi bantuan AI. Commit tidak boleh diatribusikan ulang untuk menyamarkan hal ini.
 
 ## Catatan review
 

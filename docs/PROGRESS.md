@@ -2,76 +2,72 @@
 
 Status: **Planned**, **Implemented** (kode ada), **Tested** (test otomatis lulus), **Verified** (dijalankan ke Postgres/Redis asli, hasil dicatat di `TESTING.md`), **Blocked**, **Deferred**.
 
-Terakhir diperbarui: 2026-12-16.
+Terakhir diperbarui: 2026-12-16 (akhir eksekusi otonom).
 
 ## Checkpoint (dipakai untuk melanjutkan sesi)
 
-- **Milestone sekarang:** T2 Product.
-- **Selesai:** T1 Verified (lihat `TESTING.md`); rotasi password dev Postgres + Redis (2026-12-16) setelah terekspos di log lokal: role Postgres diubah dengan `ALTER ROLE` lewat stdin, `.env` + `config.json` diperbarui, kedua kontainer dibuat ulang dengan volume yang sama, data dev utuh, password lama ditolak, password baru tidak muncul di log rtk, transkrip, maupun git. JWT secret tidak dirotasi (tidak ada bukti terekspos).
-- **Backup terakhir:** `~/Backups/inventory-order-api-20261216-062713.bundle` (25 commit).
-- **Blocker:** tidak ada.
-- **Langkah berikutnya:** T2 Product (`docs/tasks/T2-product.md`).
+- **Milestone sekarang:** teknis selesai (T1–T6, koleksi API, verifikasi, dokumentasi). Menunggu review pemilik project.
+- **Selesai:** T1 Verified; T2–T6 Verified (151 PASS, 0 FAIL, 0 race); Bruno + Postman 54/54; OpenAPI 40 operasi = 40 route; migration up/down/up dan seed idempotent di DB sementara; rotasi password dev Postgres + Redis.
+- **Backup terakhir:** lihat laporan akhir sesi (bundle di `~/Backups/`).
+- **Blocker teknis:** tidak ada.
+- **Belum (butuh pemilik project):** review kode T2–T6 (`docs/OWNER-REVIEW.md`), latihan penjelasan (`docs/MENTOR-GUIDE.md`), konsultasi mentor, upload ZIP ke LMS.
 
 ## Fitur
 
 | Area | Status | Dikerjakan oleh | Bukti |
 |---|---|---|---|
-| Config (Viper + env + validasi) | Verified | Claude | `common/config/config_test.go`; dipakai dengan `config.json` lokal |
-| Infrastruktur Docker (`fp-inventory-*`) | Verified | Claude | `docker compose up --wait` sehat; port 55432/56379 hanya di 127.0.0.1 |
-| Migration 00001–00004 + RBAC reference | Verified | Claude | up → reset → up berhasil di DB dev; DB test dibuat ulang tiap test |
-| Seeder development | Verified | Claude | dijalankan 2x: 4 user, 10 produk, 9 movement, 3 customer, ledger selisih 0 |
-| Fondasi common (apperror, response, validator, query, logger) | Tested | Claude | unit test |
-| Middleware (request id, access log, recovery, body limit, auth shell, permission) | Tested | Claude | `app/middleware/auth_test.go`; smoke test curl |
-| TxManager | Verified | Claude | `TestTxManagerRollsBackAndJoins` (Postgres asli) |
-| Category (fitur referensi) | Verified | Claude | unit + integration repository + integration HTTP |
-| Health/readiness + graceful shutdown | Verified | Claude | curl `/healthz`, `/readyz`; log shutdown berurutan |
-| T1 Auth (register, login, logout, me, verifier, sesi Redis) | Verified | Komponen 1–5, 7–8 dan Register/Logout/Me: Claude; **Login dan Verify: User** (dipandu) | `docs/TESTING.md` (115 PASS, verify-auth 23/23, outage 15/15) |
-| Helper test Redis (DB 15, hanya hapus `auth:*`) | Verified | Claude | `internal/testutil/redis.go`; dipakai mulai komponen 5 |
-| T2 Product | Planned | **User** | `docs/tasks/T2-product.md` |
-| T3 Customer | Planned | **User** | `docs/tasks/T3-customer.md` |
-| T4 Inventory | Planned | **User** | `docs/tasks/T4-inventory.md` |
-| T5 Sales Order (transaksi) | Planned | **User** | `docs/tasks/T5-sales-order.md` |
-| T6 Profile, User & Role management | Planned | User + Claude | `docs/tasks/T6-users-rbac.md` |
-| Bruno + Postman collection | Planned | Claude | setelah T1 (butuh login) |
-| OpenAPI | Planned | Claude | |
-| CI GitHub Actions | Implemented, belum pernah dijalankan (belum ada remote) | Claude | `.github/workflows/ci.yml` |
-| Rate limit login | Deferred (opsional di T1) | | |
+| Config, infra Docker, migration, seeder | Verified | Claude | `TESTING.md`: up/down/up dan seed 2× di DB sementara |
+| Fondasi common + middleware + TxManager | Verified | Claude | unit + integration test |
+| Category (fitur referensi) | Verified | Claude | repository + HTTP integration |
+| Health/readiness + graceful shutdown | Verified | Claude | curl + SIGTERM (drain request in-flight belum dibuktikan) |
+| T1 Auth | Verified | Login + Verify: **User** (dipandu); sisanya Claude | verify-auth 23/23, outage 15/15 |
+| T2 Product | Verified | **Claude (otonom)** | `product_integration_test.go`, `product_api_integration_test.go`, koleksi |
+| T3 Customer | Verified | **Claude (otonom)** | `customer_integration_test.go`, `customer_api_integration_test.go`, koleksi |
+| T4 Inventory | Verified | **Claude (otonom)** | `inventory_integration_test.go` (concurrency, ledger), koleksi |
+| T5 Sales Order (transaksi) | Verified | **Claude (otonom)** | `order_integration_test.go` (rollback, concurrency, deadlock), koleksi |
+| T6 Profile, User & Role | Verified | **Claude (otonom)** | `user_integration_test.go`, `users_api_integration_test.go`, uji mutasi |
+| OpenAPI + Bruno + Postman | Verified | **Claude (otonom)** | `scripts/run-collections.sh` exit 0 |
+| CI GitHub Actions | Implemented, belum pernah dijalankan | Claude | `.github/workflows/ci.yml` (tidak ada remote) |
+| Rate limit login | Deferred | | risiko tercatat di `SECURITY.md` |
 | Suppliers / purchase order | Deferred | | di luar cakupan inti |
 
 ## Traceability 27 requirement (`tugas final project.pdf`)
 
+Status teknis dan kesiapan akademik dipisah. "Verified" = dijalankan ke Postgres/Redis asli dan hasilnya tercatat.
+
 | # | Requirement | Status | Bukti |
 |---|---|---|---|
-| 1 | Boilerplate golang | Implemented | layout turunan `micro_users@1c6e259` |
-| 2 | `common` untuk config, handler, helper | Implemented | `common/config`, `common/handler/api`, `common/{apperror,validator,query,logger,reqctx}` |
-| 3 | Init config di package main | Implemented | `main.go` → `run` → `config.Load` |
-| 4 | Folder route untuk grouping | Implemented | `app/route/` |
-| 5 | Grouping path, versi API, DI | Implemented | `app/route/master.go` |
-| 6 | Transaksi, min. 3 tabel berelasi | Planned (skema Verified) | migration 00004; T5 |
-| 7 | Login, JWT, simpan di cache by id | Verified | `app/features/auth/usecase/auth.go`, `internal/repository/redisstore`; kunci `auth:session:{user_id}` |
-| 8 | Middleware session JWT + Redis | Verified | `app/middleware/auth.go` + `usecase.Verify`; outage-check |
+| 1 | Boilerplate golang | Verified | layout turunan `micro_users@1c6e259`; `go build` |
+| 2 | `common` untuk config, handler, helper | Verified | `common/config`, `common/handler/api`, `common/{apperror,validator,query,logger,reqctx}` |
+| 3 | Init config di package main | Verified | `main.go` → `run` → `config.Load`; config salah → exit 1 |
+| 4 | Folder route untuk grouping | Verified | `app/route/` |
+| 5 | Grouping path, versi API, DI | Verified | `/api/{auth,master,inventory,sales,users}/v1`; constructor di `app/route/*.go` |
+| 6 | Transaksi, min. 3 tabel berelasi | Verified | order create menulis `orders`, `order_items`, `order_status_histories`, `products`, `stock_movements` dalam 1 transaksi; `TestCreateOrderFailureAfterPartialWritesRollsBack` |
+| 7 | Login, JWT, simpan di cache by id | Verified | `auth:session:{user_id}`; verify-auth (PTTL ≈ 15 menit) |
+| 8 | Middleware session JWT + Redis | Verified | `app/middleware/auth.go` + `Verify`; outage-check |
 | 9 | Registrasi tanpa middleware | Verified | `app/route/auth.go` |
-| 10 | CRUD master lewat middleware + role | Implemented untuk category (permission RBAC) | `app/route/master.go` |
-| 11 | Response JSON konsisten | Tested | `TestCategoryAPIRejectsBadInput` mengecek envelope di semua kasus error |
-| 12 | Validasi bisnis (custom/bind) | Tested | `common/validator` + tag `notblank`; aturan usecase |
-| 13 | Logging trace error & success | Implemented | access log + log usecase `op=` + log SQL dengan request_id |
-| 14 | Clean architecture | Implemented | `docs/ARCHITECTURE.md` |
-| 15 | DI di setiap layer | Implemented | constructor `New...` di route |
-| 16 | Layer handler, usecase, repository | Implemented | `app/features/category/*`, `internal/repository/postgres` |
-| 17 | Response nested (Preload/mapping) | Planned | T5 detail order |
-| 18 | DTO response; model tidak di usecase; mapping di repository | Implemented | `toCategoryEntity`; usecase hanya memakai entity |
-| 19 | Golang | Implemented | `go.mod` |
-| 20 | Gin | Implemented | |
+| 10 | CRUD master lewat middleware + role | Verified | category/product/customer dengan permission RBAC; test 401/403 per role |
+| 11 | Response JSON konsisten | Verified | envelope `meta`/`data` dicek di semua test HTTP dan di 54 request koleksi (`meta.code`) |
+| 12 | Validasi bisnis (custom/bind) | Verified | validator `notblank`, `sku`, `phone`; aturan usecase (stok, status order, admin terakhir) |
+| 13 | Logging trace error & success | Implemented | access log + log usecase `op=` + `request_id`; log diperiksa bebas password/token |
+| 14 | Clean architecture | Implemented | `docs/ARCHITECTURE.md`; entity tanpa import framework |
+| 15 | DI di setiap layer | Implemented | constructor `New...`, interface didefinisikan di sisi pemakai |
+| 16 | Layer handler, usecase, repository | Implemented | `app/features/*/{handler,usecase,dto}`, `internal/repository` |
+| 17 | Response nested (Preload/mapping) | Verified | detail order: customer, items.product, histori, user (`GetDetail` + Preload) |
+| 18 | DTO response; model tidak di usecase; mapping di repository | Implemented | usecase hanya memakai `internal/entity` |
+| 19 | Golang | Verified | |
+| 20 | Gin | Verified | |
 | 21 | PostgreSQL | Verified | |
-| 22 | Redis | Verified | sesi + readyz + outage |
-| 23 | Migration + seed | Verified | |
-| 24 | Tidak full AI | In progress | `docs/CONTRIBUTION-LOG.md` |
-| 25 | Bisa menjelaskan | Planned | mock review setelah T5 |
-| 26 | Konsultasi mentor | Planned | pertanyaan di bawah |
-| 27 | ZIP ke LMS | Planned | `make zip` |
+| 22 | Redis | Verified | sesi, readyz, outage |
+| 23 | Migration + seed | Verified | up/down/up + seed idempotent di DB sementara |
+| 24 | Tidak full AI | **Berisiko** | sebagian besar kode ditulis AI; lihat `CONTRIBUTION-LOG.md` |
+| 25 | Bisa menjelaskan | **Belum** | butuh latihan pemilik project dengan `MENTOR-GUIDE.md` |
+| 26 | Konsultasi mentor | **Belum** | pertanyaan di bawah |
+| 27 | ZIP ke LMS | **Kandidat ZIP dibuat, belum di-upload** | `make zip`; tidak boleh dianggap siap sebelum no. 24–26 |
 
 ## Pertanyaan untuk mentor
 
 1. Apakah boleh menyimpan JWT lengkap di Redis (sesuai bunyi tugas), atau lebih disukai hash token saja?
 2. Apakah perbaikan boilerplate (format `meta.error` objek, `(T, error)` sebagai pengganti `MetaUsecaseResponse`) bisa diterima?
 3. Query parameter invalid dijawab 400 (bukan fallback seperti di materi). Apakah sudah sesuai harapan?
+4. Porsi bantuan AI: T2–T6 ditulis AI saat eksekusi otonom. Bagaimana sebaiknya ini dinyatakan, dan bagian mana yang perlu ditulis ulang sendiri?

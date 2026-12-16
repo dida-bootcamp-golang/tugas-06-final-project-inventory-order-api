@@ -68,6 +68,25 @@ handler -> usecase -> (interface milik usecase) <- repository/postgres -> model/
 
 Untuk menelusuri request di log: ambil `meta.log_code` dari response, lalu jalankan `grep <log_code>` pada log aplikasi. Hasilnya menampilkan baris usecase (`op`), SQL (jika `log_sql=true`), dan access log.
 
+## Alur transaksi: membuat Sales Order
+
+`POST /api/sales/v1/orders` (permission `order.create`). Semua langkah 3–9 ada di **satu** transaksi (`TxManager.WithinTx`); error di langkah mana pun membatalkan semuanya.
+
+| Langkah | File → fungsi | Yang terjadi |
+|---|---|---|
+| 1 Handler | `app/features/order/handler/handler.go` → `Create` | bind `CreateOrderRequest` (1–50 item, `product_id` unik, qty 1–1000), actor dari principal |
+| 2 Usecase | `app/features/order/usecase/order.go` → `Create` | buka transaksi |
+| 3 Customer | `OrderRepository.CustomerIsActive` | `SELECT … FOR SHARE`: customer tidak bisa dinonaktifkan/dihapus selama transaksi |
+| 4 Kunci produk | `OrderRepository.LockProducts` | `SELECT … FOR UPDATE ORDER BY id`: urutan kunci selalu sama → tidak ada deadlock antar order |
+| 5 Validasi | usecase | produk ada & aktif, stok cukup (422/409 dengan `items[i].product_id`); harga diambil dari DB, bukan dari client |
+| 6 Total | `entity.PriceLines` | subtotal dan total dengan cek overflow int64 |
+| 7 Simpan | `InsertOrder`, `InsertItems`, `InsertHistory` | header, item, histori status `confirmed` |
+| 8 Stok + ledger | `moveStock` → `InventoryRepository.ChangeStock` + `InsertMovement` | `UPDATE products SET stock = stock + ? WHERE id = ? AND stock + ? >= 0 RETURNING …`, lalu baris `stock_movements` tipe `sale` |
+| 9 Baca ulang | `OrderRepository.GetDetail` | Preload customer, items.product, histori, user (hanya id + name) di dalam transaksi |
+| 10 Response | `dto.NewOrderDetail` + `api.Created` | 201 dengan detail nested |
+
+`Complete`/`Cancel` memakai `UPDATE orders SET status = … WHERE id = ? AND status = 'confirmed'`: jika 0 baris berubah → 409 `INVALID_ORDER_STATE`. Karena itu dua request cancel bersamaan hanya bisa menang satu, dan stok hanya dikembalikan sekali.
+
 ## Startup dan shutdown
 
 `main.go` → `run`:

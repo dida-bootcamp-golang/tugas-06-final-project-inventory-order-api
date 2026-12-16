@@ -41,9 +41,8 @@ List: `data = { "items": [...], "pagination": { "total_data", "limit", "total_pa
 | 403 | `FORBIDDEN` | login tetapi tidak punya permission |
 | 404 | `NOT_FOUND`, `<RESOURCE>_NOT_FOUND` | route atau resource tidak ada |
 | 405 | `METHOD_NOT_ALLOWED` | method salah |
-| 409 | `CONFLICT`, `CATEGORY_NAME_TAKEN`, `CATEGORY_IN_USE`, `INSUFFICIENT_STOCK`, `INVALID_ORDER_STATE` | konflik data/keadaan |
-| 422 | kode aturan bisnis | input valid secara format tetapi melanggar aturan bisnis (mis. produk nonaktif) |
-| 429 | `TOO_MANY_REQUESTS` | rate limit login |
+| 409 | `EMAIL_TAKEN`, `CATEGORY_NAME_TAKEN`, `CATEGORY_IN_USE`, `SKU_TAKEN`, `PRODUCT_IN_USE`, `CUSTOMER_EMAIL_TAKEN`, `CUSTOMER_HAS_ORDERS`, `INSUFFICIENT_STOCK`, `INVALID_ORDER_STATE` | konflik data/keadaan |
+| 422 | `CATEGORY_NOT_FOUND`, `CUSTOMER_NOT_FOUND`, `CUSTOMER_INACTIVE`, `PRODUCT_NOT_FOUND`/`PRODUCT_INACTIVE` (order, dengan `items[i].product_id`), `NO_STOCK_CHANGE`, `STOCK_LIMIT_EXCEEDED`, `AMOUNT_OVERFLOW`, `INVALID_CURRENT_PASSWORD`, `CANNOT_DEACTIVATE_SELF`, `LAST_ADMIN`, `ADMIN_ROLE_LOCKED`, `UNKNOWN_CODE` | format valid tetapi melanggar aturan bisnis |
 | 500 | `INTERNAL_ERROR` | error tak terduga (detail hanya di log) |
 | 503 | `SERVICE_UNAVAILABLE` | Postgres/Redis tidak tersedia; auth gagal secara aman |
 
@@ -66,22 +65,35 @@ List: `data = { "items": [...], "pagination": { "total_data", "limit", "total_pa
 
 ## Endpoint
 
-Status: ✅ terimplementasi dan teruji, 🗓 direncanakan (lihat `docs/tasks/`).
+Semua endpoint di bawah terimplementasi dan teruji (integration test + koleksi Bruno/Postman). Spesifikasi lengkap: `api/openapi.json`.
 
-| | Method & path | Permission | Catatan |
-|---|---|---|---|
-| ✅ | `GET /healthz` | – | proses hidup |
-| ✅ | `GET /readyz` | – | Postgres + Redis siap, atau 503 |
-| ✅ | `GET /api/master/v1/categories` | category.read | `search` (name, description); `sort_by`: `name`, `created_at` (default, desc), `updated_at` |
-| ✅ | `GET /api/master/v1/categories/:id` | category.read | |
-| ✅ | `POST /api/master/v1/categories` | category.write | `{name: 1–100, wajib, tidak kosong; description: ≤1000}` → 201 |
-| ✅ | `PUT /api/master/v1/categories/:id` | category.write | body sama dengan POST |
-| ✅ | `DELETE /api/master/v1/categories/:id` | category.write | 409 `CATEGORY_IN_USE` jika masih punya produk |
-| 🗓 | `POST /api/auth/v1/register`, `login`; `POST logout`, `GET me` | –; login | T1 |
-| 🗓 | `/api/master/v1/products` | product.* | T2 |
-| 🗓 | `/api/master/v1/customers` | customer.* | T3 |
-| 🗓 | `/api/inventory/v1/...` | inventory.* | T4 |
-| 🗓 | `/api/sales/v1/orders` | order.* | T5 |
-| 🗓 | `/api/users/v1/profile`, `users`, `roles` | login; user.*, role.* | T6 |
+| Method & path | Permission | Catatan |
+|---|---|---|
+| `GET /healthz`, `GET /readyz` | – | hidup; Postgres + Redis siap atau 503 |
+| `POST /api/auth/v1/register` | – | `{name, email, password 8–72 byte}` → 201, role `viewer` |
+| `POST /api/auth/v1/login` | – | → `access_token`, `expires_in`, `user` (roles, permissions) |
+| `POST /api/auth/v1/logout`, `GET /api/auth/v1/me` | login | logout menghapus sesi Redis |
+| `GET/POST /api/master/v1/categories`, `GET/PUT/DELETE …/:id` | category.read / category.write | `sort_by`: name, created_at, updated_at |
+| `GET/POST /api/master/v1/products`, `GET/PUT/DELETE …/:id` | product.read / product.write | filter `search, category_id, is_active, min_price, max_price, in_stock`; `sort_by`: name, sku, price, stock, created_at. Stok **tidak** bisa diubah dari sini |
+| `GET/POST /api/master/v1/customers`, `GET/PUT …/:id` | customer.read / customer.write | filter `search, is_active` |
+| `DELETE /api/master/v1/customers/:id` | customer.delete | 409 `CUSTOMER_HAS_ORDERS` |
+| `POST /api/inventory/v1/products/:id/stock-in` \| `stock-out` \| `adjustments` | inventory.adjust | `{quantity, reason}` / `{counted_stock, reason}` → 201, satu baris ledger |
+| `GET /api/inventory/v1/stock-movements`, `GET …/products/:id/stock-movements` | inventory.read | filter `type, date_from, date_to` (tanggal WIB; `date_to` tanpa jam = sampai akhir hari) |
+| `POST /api/sales/v1/orders` | order.create | satu transaksi: kunci produk, cek stok, simpan order + item + histori + ledger |
+| `GET /api/sales/v1/orders`, `GET …/:id` | order.read | filter `search, status, customer_id, date_from, date_to`; detail nested (customer, items, histori) |
+| `POST /api/sales/v1/orders/:id/complete` | order.complete | hanya dari `confirmed` |
+| `POST /api/sales/v1/orders/:id/cancel` | order.cancel | `{reason}`; stok dikembalikan; hanya dari `confirmed` |
+| `GET/PUT /api/users/v1/profile`, `PUT …/profile/password` | login | ganti password mencabut sesi |
+| `GET /api/users/v1/users`, `GET …/users/:id` | user.read | filter `search, role, is_active` |
+| `PATCH /api/users/v1/users/:id/status`, `PUT …/users/:id/roles` | user.manage | admin terakhir dilindungi; sesi user dicabut |
+| `GET /api/users/v1/roles`, `PUT …/roles/:id/permissions` | role.read / role.manage | role `admin` terkunci; sesi semua anggota role dicabut |
+
+## Koleksi API (Bruno, Postman, OpenAPI)
+
+Ketiganya dibuat dari satu daftar langkah di `scripts/gen-api.py` (jalankan ulang setelah mengubah endpoint): `api/openapi.json`, `api/postman/`, `api/bruno/`. Koleksi berjalan berurutan sebagai satu alur end-to-end (login → master → stok → order → user → delete → logout) dan menyimpan token serta id secara otomatis.
+
+- Password admin **tidak** disimpan di file: di Postman isi variabel environment `adminPassword` (secret), di Bruno isi secret `adminPassword` di environment `local`.
+- `scripts/run-collections.sh` menjalankan kedua koleksi (via `npx newman` dan `npx @usebruno/cli`) terhadap binary asli di port 8091, database `*_test`, Redis DB 15. Data development tidak tersentuh.
+- Langkah "Replace role permissions (unchanged)" menulis ulang permission role `viewer` dengan nilai yang sama; efek sampingnya semua sesi viewer dicabut.
 
 Route yang dilindungi diverifikasi oleh auth usecase (`Verify`): JWT, sesi Redis, lalu `security_version` dan `is_active` di PostgreSQL. Redis atau PostgreSQL gagal → 503 (fail closed).

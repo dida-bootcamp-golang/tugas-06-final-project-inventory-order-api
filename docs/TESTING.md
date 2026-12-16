@@ -60,3 +60,35 @@ Cakupan test utama:
 Data development tidak tersentuh: setelah semua script, `inventory_order` tetap 4 users / 10 products / 9 stock_movements, Redis DB 0 kosong.
 
 **Perbaikan yang ditemukan saat verifikasi:** go-redis mengabaikan deadline context pada baca/tulis socket kecuali `ContextTimeoutEnabled: true`. Tanpa itu, `DeleteIfJTI` dengan deadline 200 ms terhadap server yang diam baru kembali setelah ±5,6 s. Sekarang `config.RedisOptions` mengaktifkannya; `TestDeleteRespectsContextDeadline` gagal tanpa perbaikan dan lulus dengan perbaikan.
+
+### 2026-12-16: T2–T6, koleksi API, verifikasi penuh (dikerjakan otonom oleh Claude)
+
+| Perintah | Exit | Hasil |
+|---|---|---|
+| `make check` | 0 | 16 paket `ok`; 0 kemunculan kredensial di output |
+| `go test -tags integration -race -count=1 -p 1 -v ./...` | 0 | **151 PASS, 0 FAIL**, 0 data race (termasuk subtest) |
+| `scripts/verify-auth.sh` | 0 | 23 passed, 0 failed |
+| `scripts/outage-check.sh` (dijalankan setelah T1, sebelum T2–T6) | 0 | 15 passed, 0 failed; **belum diulang setelah T2–T6** |
+| `scripts/run-collections.sh` | 0 | Postman (newman): 54 request, 54 assertion, 0 gagal. Bruno CLI: 54 request, 54 test, 0 gagal |
+| Migration di DB sementara `inventory_order_verify` | 0 | up → 12 tabel; 4× down → 0 tabel; up lagi → 12 tabel; DB dihapus setelahnya |
+| `seed` 2× di DB sementara | 0 | jumlah baris identik (4 user / 4 role / 17 permission / 34 role_permission / 3 kategori / 10 produk / 3 customer / 9 movement); 0 hash non-bcrypt |
+| `serve` lalu SIGTERM | 0 | `/healthz` 200, `/readyz` 200, route tanpa token 401; log "shutdown signal received" → "http server stopped"; 0 baris log berisi password/token |
+
+Yang **belum** dibuktikan: request yang sedang berjalan saat shutdown benar-benar diselesaikan (percobaan kami mengirim request setelah listener ditutup, jadi hasilnya tidak berarti). CI GitHub Actions belum pernah dijalankan (tidak ada remote).
+
+Test penting per fitur:
+- Product/Customer: CRUD, SKU/email unik case-insensitive, kategori tidak ada → 422, delete yang masih dipakai → 409, filter + sort + pagination, `is_active=false` saat create tersimpan.
+- Inventory: `TestConcurrentStockOutNeverOversells` (20 stock-out paralel), `TestConcurrentAdjustmentsStayConsistent` (ledger kontinu: `stock_before` = `stock_after` sebelumnya), `TestStockOverflowIsRejected`, `TestStockOutBeyondStockChangesNothing`.
+- Order: `TestCreateOrderFailureAfterPartialWritesRollsBack` (test double gagal pada `InsertMovement` kedua → order, item, histori, stok, ledger semuanya kembali), `TestConcurrentOrdersForLastUnit`, `TestConcurrentOrdersOppositeItemOrderNoDeadlock`, `TestCancelRestoresStockOnce`, `TestConcurrentTransitionsOnlyOneWins`, `TestCompleteThenCancelIsRejected`. Tidak ada endpoint "gagal buatan" di API; kegagalan disimulasikan hanya di test.
+- User/RBAC: ganti password → token lama 401 dan password lama 401; cabut permission role sales → **semua** user sales 401, login ulang tanpa permission itu; ganti role → token 401; nonaktif → login 403; admin terakhir (sekuensial lewat HTTP dan 25 putaran paralel di usecase); Redis `DEL` gagal → token lama tetap ditolak (3 kasus).
+
+Uji mutasi (di git worktree sementara, kode utama tidak disentuh):
+
+| Mutasi | Tertangkap oleh |
+|---|---|
+| cancel tanpa syarat `status = 'confirmed'` | test order (exit 1) |
+| update stok tanpa syarat `stock + delta >= 0` | test inventory/order (exit 1) |
+| tanpa cek jumlah admin (`n == 0`) | `TestLastAdminIsProtected` |
+| tanpa kunci role admin | awalnya **lolos** (race HTTP terlalu sempit); setelah ditambah `TestLastAdminUnderConcurrency` → tertangkap |
+| ubah permission role tanpa menaikkan `security_version` | awalnya **lolos** (DEL Redis menutupi); setelah ditambah kasus "role permissions replaced" dengan Redis gagal → tertangkap |
+| ekspektasi status Bruno diubah ke 418 | `run-collections.sh` exit 1 (53/54), menyebut file yang gagal |
