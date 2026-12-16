@@ -62,6 +62,9 @@ func run(args []string) error {
 		if err != nil {
 			return err
 		}
+		if sqlDB, err := db.DB(); err == nil {
+			defer sqlDB.Close()
+		}
 		if err := seeders.Run(ctx, db, cfg); err != nil {
 			return err
 		}

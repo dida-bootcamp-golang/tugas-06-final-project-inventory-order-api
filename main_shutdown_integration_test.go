@@ -33,14 +33,20 @@ func (l *notifyListener) Close() error {
 }
 
 // syncBuffer lets the server goroutines write logs while the test reads them at the end.
+// It also closes listening when the server logs that it is serving, so the test waits on an event, not a timeout.
 type syncBuffer struct {
-	mu sync.Mutex
-	b  bytes.Buffer
+	mu        sync.Mutex
+	b         bytes.Buffer
+	once      sync.Once
+	listening chan struct{}
 }
 
 func (s *syncBuffer) Write(p []byte) (int, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if bytes.Contains(p, []byte(`"http server listening"`)) {
+		s.once.Do(func() { close(s.listening) })
+	}
 	return s.b.Write(p)
 }
 
@@ -64,11 +70,12 @@ func TestGracefulShutdownDrainsInFlightRequest(t *testing.T) {
 	t.Setenv("APP_REDIS_DB", os.Getenv("APP_TEST_REDIS_DB"))
 	t.Setenv("APP_JWT_SECRET", "c2h1dGRvd24tdGVzdC1vbmx5LXNlY3JldC0zMi1ieXRlcyE=")
 	t.Setenv("APP_HTTP_SHUTDOWN_TIMEOUT", "10s")
+	t.Setenv("APP_AUTH_BCRYPT_COST", "10") // startup hashes a dummy password; keep it quick under -race
 	cfg, err := config.Load("")
 	if err != nil {
 		t.Fatal(err)
 	}
-	logs := &syncBuffer{}
+	logs := &syncBuffer{listening: make(chan struct{})}
 	log := logger.New(logs, "shutdown-test", cfg.App.Env, "info")
 
 	raw, err := net.Listen("tcp", "127.0.0.1:0")
@@ -94,10 +101,21 @@ func TestGracefulShutdownDrainsInFlightRequest(t *testing.T) {
 	served := make(chan error, 1)
 	go func() { served <- serveOn(ctx, cfg, log, ln, hold) }()
 
-	// The listener is already bound, so the first request is accepted once the server goroutine serves it.
+	select {
+	case <-logs.listening:
+	case err := <-served:
+		t.Fatalf("serveOn exited during startup: %v\n%s", err, logs.String())
+	case <-time.After(60 * time.Second):
+		t.Fatalf("server did not start\n%s", logs.String())
+	}
 	client := &http.Client{Timeout: 15 * time.Second}
 	if resp, err := client.Get("http://" + addr + "/healthz"); err != nil || resp.StatusCode != 200 {
-		t.Fatalf("server not up: %v", err)
+		var served_ error
+		select {
+		case served_ = <-served:
+		default:
+		}
+		t.Fatalf("server not up: %v (serveOn: %v)\n%s", err, served_, logs.String())
 	} else {
 		resp.Body.Close()
 	}

@@ -94,4 +94,5 @@ Untuk menelusuri request di log: ambil `meta.log_code` dari response, lalu jalan
 2. `logger.New`: slog JSON dengan `service` dan `env`.
 3. Subcommand `serve` | `migrate <cmd>` | `seed`. Migration tidak pernah berjalan otomatis saat `serve`.
 4. `serve`: `OpenPostgres` (pool + ping) → `OpenRedis` (ping) → `route.New` → `http.Server` dengan timeout.
-5. SIGINT/SIGTERM → `srv.Shutdown(shutdown_timeout)` → tutup Redis → tutup pool Postgres.
+   Listener dibuka di `serve`, lalu `serveOn` menjalankan server di listener itu (test shutdown memakai listener sendiri).
+5. SIGINT/SIGTERM → `srv.Shutdown(shutdown_timeout)`: listener ditutup, request yang sedang berjalan ditunggu sampai selesai → tutup Redis → tutup pool Postgres. Dibuktikan oleh `TestGracefulShutdownDrainsInFlightRequest`.
