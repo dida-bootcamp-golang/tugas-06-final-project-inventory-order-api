@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -85,6 +86,17 @@ func migrate(ctx context.Context, cfg config.Config, log *slog.Logger, command s
 }
 
 func serve(ctx context.Context, cfg config.Config, log *slog.Logger) error {
+	ln, err := net.Listen("tcp", ":"+strconv.Itoa(cfg.App.Port))
+	if err != nil {
+		return err
+	}
+	return serveOn(ctx, cfg, log, ln, nil)
+}
+
+// serveOn runs the API on ln until ctx is cancelled, then drains in-flight requests before the deferred
+// Redis and Postgres closes run. wrap (nil in production) lets the shutdown test hold a request in flight.
+func serveOn(ctx context.Context, cfg config.Config, log *slog.Logger, ln net.Listener, wrap func(http.Handler) http.Handler) error {
+	defer ln.Close()
 	db, err := config.OpenPostgres(ctx, cfg.Postgres, log)
 	if err != nil {
 		return err
@@ -108,11 +120,13 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 	if err != nil {
 		return err
 	}
-	engine := route.New(route.Dependency{Config: cfg, Logger: log, DB: db, Redis: rdb, Auth: auth, Verifier: auth})
+	var handler http.Handler = route.New(route.Dependency{Config: cfg, Logger: log, DB: db, Redis: rdb, Auth: auth, Verifier: auth})
+	if wrap != nil {
+		handler = wrap(handler)
+	}
 
 	srv := &http.Server{
-		Addr:              ":" + strconv.Itoa(cfg.App.Port),
-		Handler:           engine,
+		Handler:           handler,
 		ReadHeaderTimeout: cfg.HTTP.ReadHeaderTimeout,
 		ReadTimeout:       cfg.HTTP.ReadTimeout,
 		WriteTimeout:      cfg.HTTP.WriteTimeout,
@@ -121,8 +135,8 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 
 	errCh := make(chan error, 1)
 	go func() {
-		log.Info("http server listening", "port", cfg.App.Port)
-		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+		log.Info("http server listening", "addr", ln.Addr().String())
+		if err := srv.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			errCh <- err
 		}
 		close(errCh)
