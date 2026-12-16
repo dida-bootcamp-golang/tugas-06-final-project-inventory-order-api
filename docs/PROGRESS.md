@@ -8,7 +8,7 @@ Terakhir diperbarui: 2026-12-16 (akhir eksekusi otonom).
 
 - **Milestone sekarang:** teknis selesai (T1–T6, koleksi API, verifikasi, dokumentasi). Menunggu review pemilik project.
 - **Selesai:** T1 Verified; T2–T6 Verified (151 PASS, 0 FAIL, 0 race); Bruno + Postman 54/54; OpenAPI 40 operasi = 40 route; migration up/down/up dan seed idempotent di DB sementara; rotasi password dev Postgres + Redis.
-- **Backup terakhir:** lihat laporan akhir sesi (bundle di `~/Backups/`).
+- **Backup terakhir:** `~/Backups/inventory-order-api-20261216-070554.bundle` (36 commit, terverifikasi + clone uji). Kandidat ZIP: `final-project-inventory-order-api.zip` (dari `make zip`, belum di-upload).
 - **Blocker teknis:** tidak ada.
 - **Belum (butuh pemilik project):** review kode T2–T6 (`docs/OWNER-REVIEW.md`), latihan penjelasan (`docs/MENTOR-GUIDE.md`), konsultasi mentor, upload ZIP ke LMS.
 
