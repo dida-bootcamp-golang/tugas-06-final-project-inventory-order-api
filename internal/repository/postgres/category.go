@@ -60,7 +60,8 @@ func (r *CategoryRepository) GetByID(ctx context.Context, id int64) (entity.Cate
 
 func (r *CategoryRepository) Create(ctx context.Context, c entity.Category) (entity.Category, error) {
 	m := model.Category{Name: c.Name, Description: c.Description}
-	if err := conn(ctx, r.db).Create(&m).Error; err != nil {
+	// RETURNING: timestamps come back as stored (microseconds), not as Go generated them (nanoseconds on Linux).
+	if err := conn(ctx, r.db).Clauses(clause.Returning{}).Create(&m).Error; err != nil {
 		return entity.Category{}, mapError(err, false)
 	}
 	return toCategoryEntity(m), nil

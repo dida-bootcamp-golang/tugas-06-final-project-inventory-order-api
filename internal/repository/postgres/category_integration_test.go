@@ -38,6 +38,9 @@ func TestCategoryCRUD(t *testing.T) {
 	if err != nil || got.Name != "Alat Tulis" {
 		t.Fatalf("get = %+v, %v", got, err)
 	}
+	if !got.CreatedAt.Equal(created.CreatedAt) || !got.UpdatedAt.Equal(created.UpdatedAt) {
+		t.Errorf("Create returned timestamps %v/%v, stored %v/%v", created.CreatedAt, created.UpdatedAt, got.CreatedAt, got.UpdatedAt)
+	}
 
 	updated, err := r.Update(ctx, entity.Category{ID: created.ID, Name: "ATK", Description: ""})
 	if err != nil || updated.Name != "ATK" || !updated.UpdatedAt.After(created.UpdatedAt) && !updated.UpdatedAt.Equal(created.UpdatedAt) {
