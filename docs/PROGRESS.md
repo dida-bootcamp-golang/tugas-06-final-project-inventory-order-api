@@ -6,11 +6,13 @@ Terakhir diperbarui: 2026-12-16 (akhir eksekusi otonom).
 
 ## Checkpoint (dipakai untuk melanjutkan sesi)
 
-- **Milestone sekarang:** handover selesai. Teknis selesai; menunggu review dan kontribusi pemilik project.
-- **Selesai:** T1–T6 Verified; integration **152 PASS, 0 FAIL, 0 race**; `make check` exit 0; Bruno + Postman 54/54 (runner terbukti mendeteksi kegagalan); OpenAPI 40 = 40 route; graceful shutdown terbukti (`TestGracefulShutdownDrainsInFlightRequest`); rotasi password Postgres + Redis terverifikasi dari host (password lama ditolak).
-- **Backup terakhir dan ZIP:** lihat laporan handover (bundle terbaru di `~/Backups/`, ZIP `final-project-inventory-order-api.zip` di root repo, tidak ter-commit).
-- **Blocker teknis:** tidak ada. Keterbatasan: rate limit login belum ada (opsional, tugas B1); CI belum pernah dijalankan.
-- **Belum (butuh pemilik project):** checklist dan tugas di `docs/OWNER-REVIEW.md`, latihan `docs/MENTOR-GUIDE.md`, konsultasi mentor, upload ZIP. Requirement 24–26 tetap pending.
+- **Milestone sekarang:** dipublikasikan dan dirilis. Teknis selesai; menunggu review dan kontribusi pemilik project.
+- **Repository publik:** https://github.com/dida-bootcamp-golang/tugas-06-final-project-inventory-order-api
+- **Rilis:** `v1.0.0` di https://github.com/dida-bootcamp-golang/tugas-06-final-project-inventory-order-api/releases/tag/v1.0.0 (aset: `final-project-inventory-order-api.zip` + `.sha256`). Checksum dicatat di catatan rilis, bukan di dalam repo, karena ZIP berisi repo ini sendiri.
+- **CI:** GitHub Actions lulus di Linux (Postgres 17 + Redis 7 service container): 152 PASS, 0 FAIL, 0 SKIP. Run pertama gagal dan menemukan bug nyata (timestamp category `Create`), sudah diperbaiki.
+- **Verifikasi lokal:** `make check` exit 0; integration 152 PASS, 0 race; verify-auth 23/23; outage 15/15; Bruno + Postman 54/54; OpenAPI 40 = 40 route; graceful shutdown terbukti.
+- **Blocker teknis:** tidak ada. Keterbatasan: rate limit login belum ada (tugas B1), keunikan email customer case-insensitive hanya di level aplikasi (tugas B2).
+- **Belum (butuh pemilik project):** `docs/OWNER-REVIEW.md`, latihan `docs/MENTOR-GUIDE.md`, konsultasi mentor, submission. Requirement 24–26 tetap pending. URL repo boleh dipakai untuk submission, tetapi kesiapan akademik belum dikonfirmasi.
 
 ## Fitur
 
@@ -27,7 +29,7 @@ Terakhir diperbarui: 2026-12-16 (akhir eksekusi otonom).
 | T5 Sales Order (transaksi) | Verified | **Claude (otonom)** | `order_integration_test.go` (rollback, concurrency, deadlock), koleksi |
 | T6 Profile, User & Role | Verified | **Claude (otonom)** | `user_integration_test.go`, `users_api_integration_test.go`, uji mutasi |
 | OpenAPI + Bruno + Postman | Verified | **Claude (otonom)** | `scripts/run-collections.sh` exit 0 |
-| CI GitHub Actions | Implemented, belum pernah dijalankan | Claude | `.github/workflows/ci.yml` (tidak ada remote) |
+| CI GitHub Actions | Verified | Claude | workflow `ci` lulus di GitHub (Linux): gofmt, vet, build, unit race, integration race (gagal jika ada SKIP) |
 | Rate limit login | Deferred | | risiko tercatat di `SECURITY.md` |
 | Suppliers / purchase order | Deferred | | di luar cakupan inti |
 
@@ -63,7 +65,7 @@ Status teknis dan kesiapan akademik dipisah. "Verified" = dijalankan ke Postgres
 | 24 | Tidak full AI | **Berisiko** | sebagian besar kode ditulis AI; lihat `CONTRIBUTION-LOG.md` |
 | 25 | Bisa menjelaskan | **Belum** | butuh latihan pemilik project dengan `MENTOR-GUIDE.md` |
 | 26 | Konsultasi mentor | **Belum** | pertanyaan di bawah |
-| 27 | ZIP ke LMS | **Kandidat ZIP dibuat, belum di-upload** | `make zip`; tidak boleh dianggap siap sebelum no. 24–26 |
+| 27 | ZIP ke LMS | **ZIP terlampir di rilis v1.0.0, belum disubmit ke LMS** | https://github.com/dida-bootcamp-golang/tugas-06-final-project-inventory-order-api/releases/tag/v1.0.0; submission menunggu no. 24–26 |
 
 ## Pertanyaan untuk mentor
 

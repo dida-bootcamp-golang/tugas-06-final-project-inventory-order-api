@@ -120,4 +120,15 @@ Uji mutasi (di git worktree sementara, kode utama tidak disentuh):
 
 Catatan: percobaan pertama test ini gagal di suite penuh karena startup (dua hash bcrypt cost 12 di bawah `-race`) melebihi timeout client 15 s. Test diperbaiki agar menunggu event "listening" dan memakai `APP_AUTH_BCRYPT_COST=10`; kode produksi tidak diubah untuk itu. Perbaikan kecil lain: pool Postgres pada subcommand `seed` kini ditutup.
 
-GitHub Actions **belum pernah dijalankan** (tidak ada remote).
+GitHub Actions belum dijalankan pada tahap ini (remote dibuat saat publikasi, lihat bagian berikut).
+
+### 2026-12-16: Publikasi dan GitHub Actions
+
+Repository: https://github.com/dida-bootcamp-golang/tugas-06-final-project-inventory-order-api. Workflow `.github/workflows/ci.yml` (ubuntu-latest, service container `postgres:17-alpine` dan `redis:7-alpine` dengan kredensial khusus CI `ci`/`ci`, bukan kredensial lokal): gofmt → vet (dengan dan tanpa tag integration) → build → unit test `-race` → integration test `-race -p 1 -v` (step gagal jika ada test `SKIP`) → cek `.env`/`config.json` tidak ter-commit. `testutil.SkipOrFail` membuat test infrastruktur **gagal** (bukan skip) jika env test hilang saat `CI` diset.
+
+| Run | Commit | Hasil |
+|---|---|---|
+| https://github.com/dida-bootcamp-golang/tugas-06-final-project-inventory-order-api/actions/runs/49688240626 | `fbcf1f6` | **gagal**: `TestCategoryCRUD` "created_at must not change on update" |
+| https://github.com/dida-bootcamp-golang/tugas-06-final-project-inventory-order-api/actions/runs/49689488554 | `ef94e17` | **lulus**: 152 PASS, 0 FAIL, 0 SKIP |
+
+Akar masalah run pertama: category `Create` mengembalikan timestamp buatan Go (`NowFunc`), bukan yang tersimpan. Di Linux resolusinya nanodetik, sedangkan PostgreSQL menyimpan mikrodetik, sehingga response `POST` berbeda dengan `GET` berikutnya. Di macOS jam hanya beresolusi mikrodetik, jadi tidak terlihat secara lokal. Perbaikan: `Clauses(clause.Returning{})` agar nilai diambil dari baris tersimpan, ditambah assertion bahwa hasil `Create` sama dengan `GetByID`. Repository lain sudah memakai `RETURNING` atau membaca ulang dari DB.

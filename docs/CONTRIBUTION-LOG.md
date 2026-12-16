@@ -26,6 +26,7 @@ Catatan jujur tentang siapa mengerjakan apa (tugas no. 24–25). Commit di repo 
 | 2026-12-16 | Rotasi password dev Postgres + Redis | Claude | disetujui user sebelumnya | JWT secret tidak dirotasi |
 | 2026-12-16 | OpenAPI, Bruno, Postman (generator `scripts/gen-api.py`), `scripts/run-collections.sh` | **Claude, otonom** | **belum** | |
 | 2026-12-16 | Verifikasi penuh, dokumentasi, panduan mentor, checklist review | **Claude, otonom** | **belum** | |
+| 2026-12-16 | Publikasi ke https://github.com/dida-bootcamp-golang/tugas-06-final-project-inventory-order-api, CI (build/unit/integration, fail-not-skip), perbaikan timestamp category `Create` yang ditemukan CI, README publik, rilis v1.0.0, update profil organisasi | **Claude, otonom** | **belum** | atas permintaan user; publikasi diizinkan eksplisit |
 | 2026-12-16 | Stabilisasi akhir: test graceful shutdown (`serveOn` + `main_shutdown_integration_test.go`), tutup pool DB pada `seed`, koreksi dokumen, checklist belajar + tugas implementasi pemilik | **Claude, otonom** | **belum** | atas permintaan user "Final Stabilization and Project Handover" |
 
 ## Ringkasan jujur (per 2026-12-16)
