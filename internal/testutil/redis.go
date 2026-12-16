@@ -16,7 +16,7 @@ func Redis(t *testing.T) *redis.Client {
 	t.Helper()
 	addr := os.Getenv("APP_TEST_REDIS_ADDR")
 	if addr == "" {
-		t.Skip("APP_TEST_REDIS_ADDR not set; run `make test-integration`")
+		SkipOrFail(t, "APP_TEST_REDIS_ADDR not set; run `make test-integration`")
 	}
 	db, err := strconv.Atoi(os.Getenv("APP_TEST_REDIS_DB"))
 	if err != nil || db < 1 || db > 15 {

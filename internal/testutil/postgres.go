@@ -32,7 +32,7 @@ func DB(t *testing.T) *gorm.DB {
 	t.Helper()
 	dsn := os.Getenv("APP_TEST_POSTGRES_DSN")
 	if dsn == "" {
-		t.Skip("APP_TEST_POSTGRES_DSN not set; run `make test-integration`")
+		SkipOrFail(t, "APP_TEST_POSTGRES_DSN not set; run `make test-integration`")
 	}
 	once.Do(func() {
 		u, err := url.Parse(dsn)

@@ -17,6 +17,7 @@ import (
 
 	"inventory-order-api/common/config"
 	"inventory-order-api/common/logger"
+	"inventory-order-api/internal/testutil"
 )
 
 // notifyListener reports when http.Server.Shutdown closes the listener.
@@ -62,7 +63,7 @@ func (s *syncBuffer) String() string {
 func TestGracefulShutdownDrainsInFlightRequest(t *testing.T) {
 	dsn := os.Getenv("APP_TEST_POSTGRES_DSN")
 	if dsn == "" {
-		t.Skip("APP_TEST_POSTGRES_DSN not set")
+		testutil.SkipOrFail(t, "APP_TEST_POSTGRES_DSN not set")
 	}
 	t.Setenv("APP_POSTGRES_DSN", dsn)
 	t.Setenv("APP_REDIS_ADDR", os.Getenv("APP_TEST_REDIS_ADDR"))
